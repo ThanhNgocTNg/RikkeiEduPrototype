@@ -1,0 +1,3 @@
+#!/bin/sh
+# Bật bằng:  npm run setup-hooks   (một lần trên mỗi máy)
+node scripts/check-progress.js "$1"

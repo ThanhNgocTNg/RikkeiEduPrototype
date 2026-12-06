@@ -1,0 +1,10 @@
+# Dữ liệu thật / dữ liệu chạy thử – KHÔNG đưa lên GitHub
+data/*.json
+data/*.tmp
+!data/.gitkeep
+
+node_modules/
+.env
+*.log
+.DS_Store
+Thumbs.db

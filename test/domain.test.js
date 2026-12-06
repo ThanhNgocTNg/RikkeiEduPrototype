@@ -1,0 +1,66 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const D = require('../shared/domain.js');
+
+test('thuế TNCN lũy tiến 5 bậc', () => {
+  assert.strictEqual(D.pitTax(0), 0);
+  assert.strictEqual(D.pitTax(-5e6), 0);
+  assert.strictEqual(D.pitTax(10e6), 500000);
+  assert.strictEqual(D.pitTax(40e6), 500000 + 2000000 + 2000000);
+  assert.strictEqual(D.pitTax(120e6), 500000 + 2000000 + 6000000 + 12000000 + 7000000);
+});
+
+test('lịch thu chia đợt cộng đúng tổng', () => {
+  const inst = D.makeInstallments(45000000, 'd3', '2026-08-05');
+  assert.deepStrictEqual(inst.map((i) => i.amount), [13500000, 13500000, 18000000]);
+  assert.deepStrictEqual(inst.map((i) => i.due), ['2026-08-05', '2026-09-05', '2026-10-05']);
+  assert.strictEqual(D.makeInstallments(33333333, 'd3', '2026-01-31').reduce((a, i) => a + i.amount, 0), 33333333);
+});
+
+test('công nợ và quá hạn', () => {
+  const S = D.seed();
+  const en = S.enrollments.find((e) => e.id === 'en1'); // Phạm Minh Khang
+  const st = D.enrollmentState(S, en, '2026-12-07');
+  assert.strictEqual(st.paid, 27000000);
+  assert.strictEqual(st.debt, 18000000);
+  assert.strictEqual(st.overdueAmt, 18000000);
+  assert.strictEqual(st.overdueDays, 63);
+  const quit = D.enrollmentState(S, S.enrollments.find((e) => e.id === 'en11'), '2026-12-07');
+  assert.strictEqual(quit.debt, 0);
+  assert.strictEqual(quit.refunded, 4200000);
+});
+
+test('hoa hồng chia theo tỷ lệ, hoàn phí thu hồi âm', () => {
+  const S = D.seed();
+  const nov = D.commissions(S).filter((c) => c.month === '2026-11');
+  const sum = (id) => nov.filter((c) => c.empId === id).reduce((a, c) => a + c.amount, 0);
+  assert.strictEqual(sum('e2'), 200000 + 320000 + 720000);
+  assert.strictEqual(sum('e1'), 320000);
+  assert.strictEqual(sum('e4'), -168000);
+});
+
+test('bảng lương 3P: P1 theo hạng, P2 theo khối, thuế', () => {
+  const S = D.seed();
+  S.commissionApprovals['2026-11'] = true;
+  const pr = D.payroll(S, '2026-11');
+  const row = (id) => pr.rows.find((r) => r.emp.id === id);
+  assert.strictEqual(row('e1').p1, 10000000);          // KPI 137% → L1 khối Kinh doanh
+  assert.strictEqual(row('e1').p2, 320000);            // COM
+  assert.strictEqual(row('e1').p3, 2000000);           // đợt P3 đã duyệt
+  assert.strictEqual(row('e3').rank, 'L2');            // điều chỉnh tay có lý do
+  assert.strictEqual(row('e6').p2, 3000000);           // Đào tạo L3 15tr × 20% (KPI 98%)
+  assert.strictEqual(row('e6').p3, 0);                 // đợt chờ duyệt chưa tính
+  assert.strictEqual(row('e7').tax, 255500);
+  assert.strictEqual(row('e11').p1, 12000000);         // BO lương cứng
+  assert.strictEqual(pr.tot.net, pr.tot.gross - pr.tot.bh - pr.tot.tax);
+});
+
+test('phạm vi dữ liệu tư vấn viên', () => {
+  const S = D.seed();
+  const mai = S.users.find((u) => u.id === 'u7');
+  const visible = S.enrollments.filter((e) => D.visibleEnrollment(S, mai, e));
+  assert.ok(visible.length > 0);
+  assert.ok(visible.every((e) => e.consultants.some((c) => c.empId === 'e2')));
+  assert.ok(!D.userPerms(S, mai)['hv.receipt']);
+});
