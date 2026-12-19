@@ -107,3 +107,26 @@ test('dashboard tài chính: lãi lỗ khớp báo cáo, dòng tiền khớp s�
   assert.ok(D.expenseMix(S, '2026-01', '2026-11').length > 0);
   assert.ok(D.collectedByProgram(S, '2026-01', '2026-11').every((r) => r.amt > 0));
 });
+
+test('chương trình chia hệ: dài hạn là PTIT, còn lại ngắn hạn', () => {
+  const S = D.seed();
+  const dh = S.programs.filter((p) => D.programHe(p) === 'dh'), nh = S.programs.filter((p) => D.programHe(p) === 'nh');
+  assert.ok(dh.length >= 2 && dh.every((p) => /PTIT/.test(p.name)));
+  assert.ok(nh.length >= 10);
+  assert.ok(S.classes.every((c) => S.programs.some((p) => p.id === c.programId)));
+});
+
+test('hành chính: khấu hao đủ nguyên giá, bút toán cuối kỳ cân, ngưỡng duyệt, trùng lịch phòng', () => {
+  const S = D.seed();
+  S.hc.assets.filter((a) => !a.disposed).forEach((a) => { const s = D.depSchedule(a); assert.strictEqual(s[s.length - 1].acc, a.cost, a.code); });
+  const v = D.buildHcVoucher(S, '2026-11');
+  assert.ok(v.lines.length > 0 && v.lines.every((l) => l.amt > 0 && l.dr && l.cr && l.dr !== l.cr));
+  assert.strictEqual(D.approvalLevels(S, 4999999), 1);
+  assert.strictEqual(D.approvalLevels(S, 5000000), 2);
+  assert.strictEqual(D.approvalLevels(S, 50000000), 2);
+  assert.strictEqual(D.approvalLevels(S, 50000001), 3);
+  S.hc.branches.forEach((b) => Object.values(D.stock(S, b)).forEach((q) => assert.ok(q >= 0, b)));
+  const cls = D.classSessions(S, '2026-12-14', '2026-12-20')[0];
+  assert.ok(cls, 'có buổi học trong tuần');
+  assert.ok(D.bookingConflicts(S, { id: 'x', roomId: cls.roomId, date: cls.date, from: cls.from, to: cls.to }).length > 0);
+});

@@ -7,28 +7,55 @@ var PLANS = {full:{name:'Thu 1 lần',parts:[[100,0]]}, d2:{name:'2 đợt 50 �
 /* Trạng thái được phép chuyển sang (đã đặt cọc → đang học → bảo lưu / thôi học / hoàn thành; thôi học có thể quay lại học) */
 var TRANSITIONS = {'Đã đặt cọc':['Đang học','Thôi học'], 'Đang học':['Bảo lưu','Thôi học','Hoàn thành'], 'Bảo lưu':['Đang học','Thôi học'], 'Thôi học':['Đang học'], 'Hoàn thành':[]};
 var QUIT_REASONS = ['Khó khăn tài chính','Không theo kịp chương trình','Bận công việc / chuyển chỗ ở','Sức khỏe / gia đình','Không hài lòng chất lượng','Khác'];
+/* Hệ đào tạo: Dài hạn = chương trình đại học liên kết PTIT (thu theo học kỳ); Ngắn hạn = các khóa chứng chỉ (theo rikkei.edu.vn, 12/2026) */
+var HE = {dh:'Hệ dài hạn', nh:'Hệ ngắn hạn'};
+var HE_DESC = {dh:'Chương trình đại học liên kết PTIT x Rikkeisoft, bằng do PTIT cấp, học phí thu theo học kỳ', nh:'Khóa chứng chỉ nghề, vài tháng đến khoảng 1 năm, học phí thu theo khóa'};
+var PROGRAM_GROUPS = {dh:['Đại học liên kết PTIT'], nh:['Lập trình & công nghệ','Dữ liệu & phân tích','Trí tuệ nhân tạo (AI)','Thị trường Nhật & ngoại ngữ']};
+/* months = thời lượng dùng để phân bổ doanh thu (hệ dài hạn: 1 học kỳ); price = học phí 1 khóa / 1 học kỳ. est:true = học phí giả lập (website không công bố). */
+var PROGRAMS_SEED = [
+  {id:'p5',he:'dh',group:'Đại học liên kết PTIT',partner:'PTIT x Rikkeisoft',name:'Kỹ sư Công nghệ thông tin (PTIT x Rikkeisoft)',type:'Dài hạn',duration:'4,5 năm + 6 tháng thực tập',unit:'học kỳ',months:5,price:32000000,est:true,url:'https://rikkei.edu.vn/ky-su-cong-nghe-thong-tin-ptit-x-rikkeisoft/'},
+  {id:'p7',he:'dh',group:'Đại học liên kết PTIT',partner:'PTIT x Rikkeisoft',name:'Cử nhân Quản trị kinh doanh – Kinh doanh số (PTIT x Rikkeisoft)',type:'Dài hạn',duration:'4 năm',unit:'học kỳ',months:5,price:28000000,est:true,url:'https://rikkei.edu.vn/cu-nhan-quan-tri-kinh-doanh-dinh-huong-kinh-doanh-so-ptit-x-rikkeisoft/'},
+  {id:'p1',he:'nh',group:'Lập trình & công nghệ',partner:'Rikkei Academy',name:'Java Backend Full-skill',type:'Ngắn hạn',duration:'8,5 tháng + 2 tháng dự án',unit:'khóa',months:10,price:50000000,est:true,url:'https://rikkei.edu.vn/chuong-trinh-dao-tao-java-backend-full-skill/'},
+  {id:'p8',he:'nh',group:'Lập trình & công nghệ',partner:'Rikkei Academy',name:'Cyber Security',type:'Ngắn hạn',duration:'khoảng 6 tháng',unit:'khóa',months:6,price:45000000,est:true,url:'https://security.rikkei.edu.vn/'},
+  {id:'p9',he:'nh',group:'Lập trình & công nghệ',partner:'HUST x Rikkeisoft',name:'Lập trình nhúng (Embedded System)',type:'Ngắn hạn',duration:'khoảng 6 tháng',unit:'khóa',months:6,price:42000000,est:true,url:'https://rikkei.edu.vn/embedded-system/'},
+  {id:'p10',he:'nh',group:'Lập trình & công nghệ',partner:'Rikkei Academy',name:'IT TSUBASA',type:'Ngắn hạn',duration:'khoảng 6 tháng',unit:'khóa',months:6,price:40000000,est:true,url:''},
+  {id:'p4',he:'nh',group:'Dữ liệu & phân tích',partner:'HUST x Rikkeisoft',name:'Data Analysis (HUST x Rikkeisoft)',type:'Ngắn hạn',duration:'khoảng 6 tháng',unit:'khóa',months:6,price:40000000,est:true,url:'https://rikkei.edu.vn/chuong-trinh-dao-tao-data-analysis-hust-x-rikkeisoft/'},
+  {id:'p11',he:'nh',group:'Dữ liệu & phân tích',partner:'NEU x Rikkeisoft',name:'Business Analyst (NEU x Rikkeisoft)',type:'Ngắn hạn',duration:'khoảng 4 tháng',unit:'khóa',months:4,price:30000000,est:true,url:'https://rikkei.edu.vn/business-analyst/'},
+  {id:'p12',he:'nh',group:'Dữ liệu & phân tích',partner:'HUST x Rikkeisoft',name:'AI-Native Data Engineer (HUST x Rikkeisoft)',type:'Ngắn hạn',duration:'khoảng 6 tháng',unit:'khóa',months:6,price:48000000,est:true,url:'https://rikkei.edu.vn/chuong-trinh-dao-tao-ai-native-data-engineer-hust-x-rikkeisoft/'},
+  {id:'p6',he:'nh',group:'Trí tuệ nhân tạo (AI)',partner:'Rikkei Academy',name:'AI Builder',type:'Ngắn hạn',duration:'3 tháng',unit:'khóa',months:3,price:28000000,est:true,url:''},
+  {id:'p13',he:'nh',group:'Trí tuệ nhân tạo (AI)',partner:'Rikkei Academy',name:'AI Engineer',type:'Ngắn hạn',duration:'khoảng 6 tháng',unit:'khóa',months:6,price:52000000,est:true,url:'https://ai-engineer.rikkei.edu.vn/'},
+  {id:'p14',he:'nh',group:'Trí tuệ nhân tạo (AI)',partner:'Rikkei Academy',name:'AI-Driven SDLC – phát triển phần mềm cùng AI Agent',type:'Ngắn hạn',duration:'khoảng 2 tháng',unit:'khóa',months:2,price:18000000,est:true,url:'https://rikkei.edu.vn/chuong-trinh-dao-tao-ai-driven-sdlc-phat-trien-phan-mem-cung-ai-agent/'},
+  {id:'p2',he:'nh',group:'Thị trường Nhật & ngoại ngữ',partner:'Rikkei Academy',name:'BrSE IT',type:'Ngắn hạn',duration:'9 tháng',unit:'khóa',months:9,price:58000000,est:true,url:''},
+  {id:'p15',he:'nh',group:'Thị trường Nhật & ngoại ngữ',partner:'Rikkei Academy',name:'BrSE IT (cho người trái ngành)',type:'Ngắn hạn',duration:'khoảng 12 tháng',unit:'khóa',months:12,price:65000000,est:true,url:''},
+  {id:'p3',he:'nh',group:'Thị trường Nhật & ngoại ngữ',partner:'Mankai Academy',name:'Luyện thi JLPT N2 (Mankai)',type:'Ngắn hạn',duration:'6 tháng',unit:'khóa',months:6,price:12000000,est:true,url:'https://jlpt12.mankai.edu.vn/'},
+  {id:'p16',he:'nh',group:'Thị trường Nhật & ngoại ngữ',partner:'Mankai Academy',name:'IT Talk – tiếng Nhật giao tiếp ngành IT (Mankai)',type:'Ngắn hạn',duration:'khoảng 3 tháng',unit:'khóa',months:3,price:9000000,est:true,url:'https://mankai.edu.vn/it-talk/'},
+  {id:'p17',he:'nh',group:'Thị trường Nhật & ngoại ngữ',partner:'Xueba',name:'Tiếng Trung thực chiến (Xueba)',type:'Ngắn hạn',duration:'khoảng 3 tháng',unit:'khóa',months:3,price:8000000,est:true,url:'https://xueba.edu.vn/'}
+];
+function programHe(p){ return p && (p.he || (p.type==='Dài hạn'?'dh':'nh')); }
 var BONUS_TYPES = ['Lương vượt KPI / TOP xuất sắc','Lương thưởng bù cuối năm','Phụ cấp quản lý team / công việc đặc thù'];
 
 /* ----- Phân quyền ----- */
 var PERMS = [
   ['Tổng quan',[['dash.view','Xem tổng quan điều hành']]],
-  ['Học viên & công nợ',[['hv.view','Xem học viên & công nợ'],['hv.all','Xem học viên của mọi tư vấn viên'],['hv.enroll','Ghi danh học viên'],['hv.receipt','Tạo phiếu thu'],['hv.status','Đổi trạng thái học viên'],['hv.refund','Hoàn học phí']]],
+  ['Học viên & công nợ',[['hv.view','Xem học viên & công nợ'],['hv.all','Xem học viên của mọi tư vấn viên'],['hv.enroll','Ghi danh học viên'],['hv.receipt','Tạo phiếu thu'],['hv.status','Đổi trạng thái học viên'],['hv.refund','Hoàn học phí'],['ct.edit','Quản lý chương trình, lớp, học phí']]],
   ['Hoa hồng tư vấn',[['hh.view','Xem hoa hồng'],['hh.all','Xem hoa hồng của mọi người'],['hh.approve','Duyệt hoa hồng']]],
   ['Nhân sự & lương',[['ns.view','Xem hồ sơ nhân sự'],['ns.edit','Thêm / sửa hồ sơ nhân sự'],['ph.view','Xem phân hạng tháng'],['ph.edit','Nhập KPI, điều chỉnh hạng'],['ph.lock','Chốt / mở lại phân hạng'],['bl.view','Xem bảng lương'],['bl.export','Xuất bảng lương'],['p3.view','Xem thưởng P3 & phạt'],['p3.create','Tạo đợt P3, ghi phạt'],['p3.approve','Duyệt đợt P3'],['cc.view','Xem cơ chế lương'],['cc.edit','Soạn bản nháp cơ chế lương'],['cc.activate','Duyệt & kích hoạt cơ chế lương']]],
   ['Tài chính – Kế toán',[['kt.view','Xem chứng từ, sổ quỹ, tiền gửi, công nợ'],['kt.voucher','Lập / sửa chứng từ (chưa ghi sổ)'],['kt.post','Ghi sổ / bỏ ghi chứng từ'],['kt.close','Nghiệp vụ cuối kỳ: phân bổ doanh thu, hạch toán lương, kết chuyển lãi lỗ'],['kt.lock','Khóa / mở khóa sổ kỳ kế toán'],['kt.report','Xem sổ sách & báo cáo tài chính'],['kt.catalog','Sửa danh mục kế toán (tài khoản, ngân hàng, nhà cung cấp, khách hàng)']]],
+  ['Hành chính',[['hc.view','Xem tài sản, kho, phòng, hợp đồng, mua sắm'],['hc.request','Gửi đề nghị cấp phát, đề xuất mua, báo sự cố, đặt phòng họp'],['hc.asset','Quản lý tài sản, bảo trì, sự cố, kiểm kê'],['hc.stock','Nhập / xuất kho văn phòng phẩm, định mức'],['hc.room','Quản lý phòng & lịch phòng'],['hc.contract','Hợp đồng thuê & dịch vụ, đề nghị thanh toán'],['hc.buy','Xử lý mua sắm: báo giá, đặt hàng, nhận hàng'],['hc.approve1','Duyệt cấp 1 (trưởng bộ phận)'],['hc.approve2','Duyệt cấp 2 (trưởng phòng HCNS)'],['hc.approve3','Duyệt cấp 3 (Ban giám đốc)']]],
   ['Hệ thống',[['sys.settings','Sửa tham số hệ thống'],['sys.users','Quản lý tài khoản & phân quyền'],['sys.data','Xuất / nhập / khôi phục dữ liệu'],['sys.audit','Xem nhật ký hoạt động']]]
 ];
 function allPerms(){ var a=[]; PERMS.forEach(function(g){ g[1].forEach(function(p){ a.push(p[0]); }); }); return a; }
 function seedAuth(S){
   S.roles = {
     admin:{name:'Quản trị viên',locked:true,desc:'Toàn quyền, quản lý tài khoản',perms:allPerms()},
-    bgd:{name:'Ban giám đốc',desc:'Xem toàn bộ, duyệt hoa hồng, P3, phân hạng, cơ chế lương',perms:['dash.view','hv.view','hv.all','hh.view','hh.all','hh.approve','ns.view','ph.view','ph.lock','bl.view','bl.export','p3.view','p3.approve','cc.view','cc.activate','sys.audit','kt.view','kt.report']},
-    ktt:{name:'Kế toán trưởng',desc:'Học phí, hoa hồng, ghi sổ, cuối kỳ, khóa sổ kế toán',perms:['dash.view','hv.view','hv.all','hv.enroll','hv.receipt','hv.status','hv.refund','hh.view','hh.all','hh.approve','bl.view','bl.export','p3.view','cc.view','sys.settings','sys.audit','kt.view','kt.voucher','kt.post','kt.close','kt.lock','kt.report','kt.catalog']},
-    kt:{name:'Kế toán viên',desc:'Ghi danh, thu tiền, lập chứng từ thu chi (chưa ghi sổ)',perms:['hv.view','hv.all','hv.enroll','hv.receipt','hv.status','hh.view','hh.all','kt.view','kt.voucher','kt.report']},
-    hcns:{name:'Trưởng phòng HCNS',desc:'Nhân sự, phân hạng, bảng lương, soạn cơ chế lương',perms:['dash.view','ns.view','ns.edit','ph.view','ph.edit','ph.lock','bl.view','bl.export','p3.view','p3.create','cc.view','cc.edit','hh.view','hh.all']},
-    cb:{name:'Chuyên viên C&B',desc:'Hồ sơ, KPI, bảng lương (không chốt, không duyệt)',perms:['ns.view','ns.edit','ph.view','ph.edit','bl.view','p3.view','p3.create','cc.view']},
-    tk:{name:'Trưởng khối',desc:'Nhập KPI và điều chỉnh hạng cho khối mình phụ trách',perms:['ph.view','ph.edit']},
-    tvv:{name:'Tư vấn viên',desc:'Chỉ học viên mình tư vấn: ghi danh, xem công nợ, hoa hồng của mình',perms:['hv.view','hv.enroll','hh.view']}
+    bgd:{name:'Ban giám đốc',desc:'Xem toàn bộ, duyệt hoa hồng, P3, phân hạng, cơ chế lương',perms:['dash.view','hv.view','hv.all','hh.view','hh.all','hh.approve','ns.view','ph.view','ph.lock','bl.view','bl.export','p3.view','p3.approve','cc.view','cc.activate','sys.audit','kt.view','kt.report','hc.view','hc.request','hc.approve3']},
+    ktt:{name:'Kế toán trưởng',desc:'Học phí, hoa hồng, ghi sổ, cuối kỳ, khóa sổ kế toán',perms:['dash.view','hv.view','hv.all','hv.enroll','hv.receipt','hv.status','hv.refund','ct.edit','hh.view','hh.all','hh.approve','bl.view','bl.export','p3.view','cc.view','sys.settings','sys.audit','kt.view','kt.voucher','kt.post','kt.close','kt.lock','kt.report','kt.catalog','hc.view','hc.request','hc.approve1']},
+    kt:{name:'Kế toán viên',desc:'Ghi danh, thu tiền, lập chứng từ thu chi (chưa ghi sổ)',perms:['hv.view','hv.all','hv.enroll','hv.receipt','hv.status','hh.view','hh.all','kt.view','kt.voucher','kt.report','hc.request']},
+    hcns:{name:'Trưởng phòng HCNS',desc:'Nhân sự, phân hạng, bảng lương, soạn cơ chế lương',perms:['dash.view','ns.view','ns.edit','ph.view','ph.edit','ph.lock','bl.view','bl.export','p3.view','p3.create','cc.view','cc.edit','hh.view','hh.all','hc.view','hc.request','hc.asset','hc.stock','hc.room','hc.contract','hc.buy','hc.approve1','hc.approve2']},
+    cb:{name:'Chuyên viên C&B',desc:'Hồ sơ, KPI, bảng lương (không chốt, không duyệt)',perms:['ns.view','ns.edit','ph.view','ph.edit','bl.view','p3.view','p3.create','cc.view','hc.request']},
+    tk:{name:'Trưởng khối',desc:'Nhập KPI, điều chỉnh hạng; duyệt đề nghị cấp phát, đề xuất mua cấp 1',perms:['ph.view','ph.edit','hc.request','hc.approve1']},
+    hc:{name:'Chuyên viên hành chính',desc:'Tài sản, kho văn phòng phẩm, phòng học, hợp đồng dịch vụ, mua sắm',perms:['hc.view','hc.request','hc.asset','hc.stock','hc.room','hc.contract','hc.buy']},
+    tvv:{name:'Tư vấn viên',desc:'Chỉ học viên mình tư vấn: ghi danh, xem công nợ, hoa hồng của mình',perms:['hv.view','hv.enroll','hh.view','hc.request']}
   };
   S.users = [
     {id:'u1',name:'Quản trị hệ thống',email:'admin@rikkei.edu.vn',roles:['admin'],empId:'',active:true},
@@ -38,7 +65,8 @@ function seedAuth(S){
     {id:'u5',name:'Đỗ Thu Hà',email:'ha.dt@rikkei.edu.vn',roles:['hcns'],empId:'e12',active:true},
     {id:'u6',name:'Trần Quốc Bảo',email:'bao.tq@rikkei.edu.vn',roles:['tvv','tk'],empId:'e1',blockScope:'kd',active:true},
     {id:'u7',name:'Trần Thị Mai',email:'mai.tt@rikkei.edu.vn',roles:['tvv'],empId:'e2',active:true},
-    {id:'u8',name:'Nguyễn Thu Trang',email:'trang.nt@rikkei.edu.vn',roles:['tvv'],empId:'e3',active:true}
+    {id:'u8',name:'Nguyễn Thu Trang',email:'trang.nt@rikkei.edu.vn',roles:['tvv'],empId:'e3',active:true},
+    {id:'u9',name:'Phạm Thu Hằng',email:'hang.pt@rikkei.edu.vn',roles:['hc'],empId:'',active:true}
   ];
   S.audit = [];
   return S;
@@ -59,13 +87,7 @@ function makeInstallments(total, planKey, startDate){
 function seed(){
   var S = {
     settings:{commissionRate:4, bhRate:10.5, selfDeduct:15500000, depDeduct:6200000, today:''},
-    programs:[
-      {id:'p1',months:6,name:'Java Backend Full-skill',type:'Ngắn hạn',price:50000000},
-      {id:'p2',months:9,name:'BrSE IT',type:'Ngắn hạn',price:58000000},
-      {id:'p3',months:6,name:'Tiếng Nhật JLPT N2',type:'Ngắn hạn',price:12000000},
-      {id:'p4',months:4,name:'Data Analysis',type:'Ngắn hạn',price:40000000},
-      {id:'p5',months:5,name:'Cử nhân CNTT (PTIT) – 1 học kỳ',type:'Dài hạn',price:32000000},
-      {id:'p6',months:3,name:'AI Builder',type:'Ngắn hạn',price:28000000}],
+    programs: PROGRAMS_SEED.map(function(p){ return Object.assign({}, p); }),
     classes:[
       {id:'c1',code:'JV2408',programId:'p1',branch:'Hà Nội – Cầu Giấy',start:'2026-08-05'},
       {id:'c2',code:'JV2412',programId:'p1',branch:'Hà Nội – Cầu Giấy',start:'2027-01-05'},
@@ -74,7 +96,11 @@ function seed(){
       {id:'c5',code:'DA2410',programId:'p4',branch:'Hà Nội – Thanh Xuân',start:'2026-10-20'},
       {id:'c6',code:'K2025-HK3',programId:'p5',branch:'Hà Nội – Cầu Giấy',start:'2026-09-01'},
       {id:'c7',code:'AI2407',programId:'p6',branch:'Hà Nội – Thanh Xuân',start:'2026-07-15'},
-      {id:'c8',code:'DA2403',programId:'p4',branch:'Hà Nội – Thanh Xuân',start:'2026-03-02'}],
+      {id:'c8',code:'DA2403',programId:'p4',branch:'Hà Nội – Thanh Xuân',start:'2026-03-02'},
+      {id:'c9',code:'QTKD-K2025-HK3',programId:'p7',branch:'Hà Nội – Cầu Giấy',start:'2026-09-01'},
+      {id:'c10',code:'SEC2410',programId:'p8',branch:'Hà Nội – Thanh Xuân',start:'2026-10-15'},
+      {id:'c11',code:'BA2411',programId:'p11',branch:'TP.HCM – Quận 3',start:'2026-11-10'},
+      {id:'c12',code:'SDLC2412',programId:'p14',branch:'Hà Nội – Cầu Giấy',start:'2026-12-15'}],
     employees:[
       {id:'e1',name:'Trần Quốc Bảo',block:'kd',dept:'Tuyển sinh',dependents:0,defaultRank:'L2'},
       {id:'e2',name:'Trần Thị Mai',block:'kd',dept:'Tuyển sinh',dependents:0,defaultRank:'L2'},
@@ -121,8 +147,8 @@ function seed(){
   enroll('Ngô Thanh Hương','0944999000','c1',10,'d3',[{empId:'e2',pct:100}],'Đang học','2026-07-25',[['2026-08-02',13500000],['2026-09-05',13500000],['2026-11-12',18000000]]);
   enroll('Đặng Hải Yến','0955000111','c7',0,'d2',[{empId:'e4',pct:100}],'Thôi học','2026-07-05',[['2026-07-12',14000000],['2026-11-15',4200000,'Chuyển khoản','hoan']],
     {hist:[{date:'2026-11-15',from:'Đang học',to:'Thôi học',reason:'Bận công việc / chuyển chỗ ở'}],quit:{date:'2026-11-15',reason:'Bận công việc / chuyển chỗ ở',note:'Chuyển công tác vào TP.HCM'}});
-  enroll('Nguyễn Hoàng Nam','0901222333','c8',0,'full',[{empId:'e1',pct:100}],'Hoàn thành','2026-02-10',[['2026-02-12',40000000]],{hist:[{date:'2026-03-02',from:'Đã đặt cọc',to:'Đang học',reason:'Khai giảng'},{date:'2026-07-03',from:'Đang học',to:'Hoàn thành',reason:'Hoàn thành khóa, đạt chứng chỉ'}]});
-  enroll('Lê Phương Thảo','0902333444','c8',10,'d2',[{empId:'e2',pct:100}],'Hoàn thành','2026-02-18',[['2026-02-20',18000000],['2026-04-25',18000000]],{hist:[{date:'2026-03-02',from:'Đã đặt cọc',to:'Đang học',reason:'Khai giảng'},{date:'2026-07-03',from:'Đang học',to:'Hoàn thành',reason:'Hoàn thành khóa'}]});
+  enroll('Nguyễn Hoàng Nam','0901222333','c8',0,'full',[{empId:'e1',pct:100}],'Hoàn thành','2026-02-10',[['2026-02-12',40000000]],{hist:[{date:'2026-03-02',from:'Đã đặt cọc',to:'Đang học',reason:'Khai giảng'},{date:'2026-09-03',from:'Đang học',to:'Hoàn thành',reason:'Hoàn thành khóa, đạt chứng chỉ'}]});
+  enroll('Lê Phương Thảo','0902333444','c8',10,'d2',[{empId:'e2',pct:100}],'Hoàn thành','2026-02-18',[['2026-02-20',18000000],['2026-04-25',18000000]],{hist:[{date:'2026-03-02',from:'Đã đặt cọc',to:'Đang học',reason:'Khai giảng'},{date:'2026-09-03',from:'Đang học',to:'Hoàn thành',reason:'Hoàn thành khóa'}]});
   enroll('Trịnh Minh Tuấn','0903444555','c3',0,'d3',[{empId:'e3',pct:100}],'Bảo lưu','2026-04-28',[['2026-05-05',17400000],['2026-06-08',17400000]],
     {hist:[{date:'2026-05-10',from:'Đã đặt cọc',to:'Đang học',reason:'Khai giảng'},{date:'2026-09-15',from:'Đang học',to:'Bảo lưu',reason:'Đi công tác nước ngoài 4 tháng'}],reserve:{from:'2026-09-15',until:'2027-01-15',reason:'Đi công tác nước ngoài 4 tháng'}});
   enroll('Cao Thùy Linh','0904555666','c1',10,'d3',[{empId:'e2',pct:100}],'Bảo lưu','2026-07-22',[['2026-08-01',13500000]],
@@ -133,6 +159,11 @@ function seed(){
   enroll('Kiều Anh Tú','0907888999','c7',0,'full',[{empId:'e5',pct:100}],'Hoàn thành','2026-06-28',[['2026-07-02',28000000]],{hist:[{date:'2026-07-15',from:'Đã đặt cọc',to:'Đang học',reason:'Khai giảng'},{date:'2026-10-16',from:'Đang học',to:'Hoàn thành',reason:'Hoàn thành khóa'}]});
   enroll('Tạ Quang Vinh','0908999000','c5',0,'d2',[{empId:'e3',pct:100}],'Thôi học','2026-10-08',[['2026-10-15',20000000],['2026-11-28',6000000,'Chuyển khoản','hoan']],
     {hist:[{date:'2026-10-20',from:'Đã đặt cọc',to:'Đang học',reason:'Khai giảng'},{date:'2026-11-28',from:'Đang học',to:'Thôi học',reason:'Không theo kịp chương trình'}],quit:{date:'2026-11-28',reason:'Không theo kịp chương trình',note:'Hoàn 6 triệu theo chính sách'}});
+  enroll('Lương Bảo Châu','0910111222','c9',0,'d2',[{empId:'e1',pct:100}],'Đang học','2026-08-12',[['2026-08-20',14000000],['2026-10-20',14000000]],{hist:[{date:'2026-09-01',from:'Đã đặt cọc',to:'Đang học',reason:'Vào học kỳ 3'}]});
+  enroll('Võ Minh Quân','0910222333','c9',10,'full',[{empId:'e2',pct:100}],'Đang học','2026-08-15',[['2026-08-25',25200000]],{hist:[{date:'2026-09-01',from:'Đã đặt cọc',to:'Đang học',reason:'Vào học kỳ 3'}]});
+  enroll('Nguyễn Đức Thịnh','0910333444','c10',0,'d3',[{empId:'e3',pct:100}],'Đang học','2026-10-02',[['2026-10-10',13500000],['2026-11-12',13500000]],{hist:[{date:'2026-10-15',from:'Đã đặt cọc',to:'Đang học',reason:'Khai giảng'}]});
+  enroll('Phùng Thị Ngân','0910444555','c11',0,'d2',[{empId:'e5',pct:100}],'Đang học','2026-10-25',[['2026-11-02',15000000]],{hist:[{date:'2026-11-10',from:'Đã đặt cọc',to:'Đang học',reason:'Khai giảng'}]});
+  enroll('Dương Khánh Linh','0910555666','c12',0,'full',[{empId:'e5',pct:100}],'Đã đặt cọc','2026-11-26',[['2026-11-28',5000000]]);
   S.rankings['2026-11']={locked:false,rows:{e1:{kpi:137},e2:{kpi:106},e3:{kpi:99,final:'L2',reason:'Kèm cặp 2 nhân sự mới'},e4:{kpi:80},e5:{kpi:58},e6:{kpi:98},e7:{kpi:112},e8:{kpi:96},e9:{kpi:85},e10:{kpi:105,cost:92},e11:{},e12:{}}};
   S.rankings['2026-10']={locked:true,rows:{e1:{kpi:104,final:'L2'},e2:{kpi:101,final:'L2'},e3:{kpi:88,final:'L3'},e4:{kpi:84,final:'L3'},e5:{kpi:82,final:'L3'},e6:{kpi:96,final:'L3'},e7:{kpi:101,final:'L2'},e8:{kpi:100,final:'L2'},e9:{kpi:90,final:'L3'},e10:{kpi:95,cost:97,final:'L3'},e11:{final:'L3'},e12:{final:'L3'}}};
   S.commissionApprovals['2026-10']=true;
@@ -141,6 +172,7 @@ function seed(){
   S.penalties.push({id:'pn1',empId:'e5',month:'2026-11',amount:200000,reason:'Đi muộn 2 lần'});
   S.settings.brand='#0E7C66';
   seedAuth(S);
+  seedHC(S);
   seedAcct(S);
   return S;
 }
@@ -337,7 +369,7 @@ var REASONS = {
   NTTK:[['Thu tiền khách hàng','131','kh'],['Thu lãi tiền gửi','515',''],['Thu hoàn ứng','141','nv'],['Thu khác','711','']],
   UNC:[['Trả tiền nhà cung cấp','331','ncc'],['Trả lương nhân viên','3341','nv'],['Nộp thuế TNCN','3335',''],['Nộp bảo hiểm xã hội','3383',''],['Phí ngân hàng','6427',''],['Chi khác','6428','']],
   CTNB:[['Chuyển tiền giữa các tài khoản','','']],
-  MDV:[['Mua dịch vụ (thuê nhà, quảng cáo, dịch vụ khác)','6427','ncc']],
+  MDV:[['Mua dịch vụ (thuê nhà, quảng cáo, dịch vụ khác)','6427','ncc'],['Mua hàng hóa, vật tư, tài sản (từ Hành chính)','152','ncc']],
   BDV:[['Bán dịch vụ đào tạo doanh nghiệp','5113','kh']],
   NVK:[['Nghiệp vụ khác','','']]
 };
@@ -345,7 +377,7 @@ var PARTNER_KINDS = {nv:'Nhân viên', ncc:'Nhà cung cấp', kh:'Khách hàng',
 var PARTNER_ACC = {'131':'kh','331':'ncc','141':'nv','334':'nv'}; // tài khoản bắt buộc chọn đối tượng
 var COST_ACC = {kd:'6411', mkt:'6411', dt:'154', tg:'154', bo:'6421'}; // chi phí lương theo khối
 var BH_RATES = {nld:[['3383',8],['3384',1.5],['3386',1]], dn:[['3383',17.5],['3384',3],['3386',1],['3382',2]]};
-var SYS_SOURCES = {hocphi:'Học phí', alloc:'Phân bổ doanh thu', payroll:'Hạch toán lương', salarypay:'Trả lương', close:'Kết chuyển lãi lỗ'};
+var SYS_SOURCES = {hocphi:'Học phí', alloc:'Phân bổ doanh thu', payroll:'Hạch toán lương', hc:'Khấu hao, phân bổ CCDC, xuất kho', salarypay:'Trả lương', close:'Kết chuyển lãi lỗ'};
 
 function monthEnd(m){ var y=+m.slice(0,4), mo=+m.slice(5,7); return m+'-'+String(new Date(Date.UTC(y,mo,0)).getUTCDate()).padStart(2,'0'); }
 function pad5(n){ return String(n).padStart(5,'0'); }
@@ -564,6 +596,261 @@ function collectedByProgram(S, fromM, toM){
   return Object.keys(M).map(function(k){return M[k];}).sort(function(a,b){return b.amt-a.amt;});
 }
 
+/* ====================== HÀNH CHÍNH (GĐ3) ======================
+   Tài sản & CCDC, văn phòng phẩm & kho, phòng học & lịch, hợp đồng dịch vụ, sự cố, mua sắm, kiểm kê.
+   Mọi phát sinh tiền đẩy sang Kế toán: mua sắm / hợp đồng → chứng từ mua (chưa ghi sổ) để kế toán ghi sổ;
+   khấu hao TSCĐ, phân bổ CCDC, xuất kho vật tư → chứng từ cuối kỳ "hc" do hệ thống sinh. */
+var ASSET_STATUS = ['Đang dùng','Trong kho','Đang sửa','Hỏng','Đã thanh lý','Mất'];
+var ASSET_GROUPS = ['Máy tính, laptop','Máy chiếu, màn hình','Điều hòa, thiết bị điện','Máy in, thiết bị văn phòng','Mạng, máy chủ','Bàn ghế, nội thất','Khác'];
+var ROOM_TYPES = ['Phòng học','Phòng lab','Phòng họp','Văn phòng','Kho'];
+var CONTRACT_TYPES = ['Thuê mặt bằng','Điện','Nước','Internet','Vệ sinh','Bảo vệ','Bảo trì thiết bị','Khác'];
+var INCIDENT_STATUS = ['Mới','Đang xử lý','Đã xong'];
+var PURCHASE_KINDS = {vpp:'Văn phòng phẩm / vật tư', ccdc:'Công cụ dụng cụ', tscd:'Tài sản cố định', dv:'Dịch vụ'};
+var DOW = ['CN','T2','T3','T4','T5','T6','T7'];
+
+function ym(d){ return d.slice(0,7); }
+function monthsBetween(a, b){ return (+b.slice(0,4)-+a.slice(0,4))*12 + (+b.slice(5,7)-+a.slice(5,7)); } // b - a (YYYY-MM)
+function hcNo(S, prefix){ S.hc.seq[prefix]=(S.hc.seq[prefix]||0)+1; return prefix+'-'+String(S.hc.seq[prefix]).padStart(4,'0'); }
+function hcRoom(S, id){ return S.hc.rooms.find(function(r){return r.id===id;})||null; }
+function hcItem(S, id){ return S.hc.items.find(function(r){return r.id===id;})||null; }
+function isTscd(a){ return a.kind==='TSCĐ'; }
+
+/* ----- Khấu hao TSCĐ / phân bổ CCDC: đường thẳng, bắt đầu từ tháng sau tháng mua, tháng cuối lấy phần còn lại ----- */
+function depStart(a){ return addMonths(a.buyDate.slice(0,7)+'-01',1).slice(0,7); }
+function depMonthly(a){ return Math.round(a.cost/Math.max(1,a.months)); }
+function depTo(a, month){ // lũy kế khấu hao / phân bổ đến hết tháng month
+  var end=month; if(a.disposed){ var dm=prevMonth(ym(a.disposed.date)); if(dm<end) end=dm; }
+  var k=Math.max(0, Math.min(a.months, monthsBetween(depStart(a), end)+1));
+  return k>=a.months ? a.cost : depMonthly(a)*k;
+}
+function depInMonth(a, month){ return depTo(a,month)-depTo(a,prevMonth(month)); }
+function assetBook(a, month){ var acc=depTo(a,month); return {monthly:depMonthly(a), acc:acc, remain:a.cost-acc, done:acc>=a.cost, start:depStart(a), end:addMonths(depStart(a)+'-01',a.months-1).slice(0,7)}; }
+function depSchedule(a){ var out=[], m=depStart(a), acc=0; for(var i=0;i<a.months;i++){ var v=depInMonth(a,m); acc+=v; out.push({m:m,amt:v,acc:acc,remain:a.cost-acc}); m=addMonths(m+'-01',1).slice(0,7); } return out; }
+function assetAcc(a){ return a.kind==='TSCĐ' ? (a.group==='Máy tính, laptop'||a.group==='Máy in, thiết bị văn phòng'||a.group==='Bàn ghế, nội thất' ? '2114' : '2112') : '242'; }
+/* Chi phí khấu hao / phân bổ / vật tư về đâu: phòng học, lab → 154 (chi phí đào tạo); theo khối của người giữ / phòng ban */
+function hcCostAcc(S, a, kind){
+  var r=a&&a.roomId&&hcRoom(S,a.roomId);
+  if(r && (r.type==='Phòng học'||r.type==='Phòng lab')) return '154';
+  var e=a&&a.holder&&S.employees.find(function(x){return x.id===a.holder;}), b=e?e.block:(a&&a.block)||'bo';
+  if(b==='dt'||b==='tg') return '154';
+  if(b==='kd'||b==='mkt') return kind==='tscd'?'6414':'6413';
+  return kind==='tscd'?'6424':'6423';
+}
+function deptBlock(S, dept){ var e=S.employees.find(function(x){return x.dept===dept;}); return e?e.block:'bo'; }
+
+/* ----- Kho vật tư: nhập / xuất / chuyển; giá xuất = bình quân gia quyền các lần nhập ----- */
+function avgPrice(S, itemId, to){
+  var q=0, v=0; S.hc.moves.forEach(function(m){ if(m.type!=='nhap'||(to&&m.date>to)) return; m.lines.forEach(function(l){ if(l.itemId===itemId){ q+=l.qty; v+=l.qty*l.price; } }); });
+  return q? Math.round(v/q) : ((hcItem(S,itemId)||{}).price||0);
+}
+function stock(S, branch, to){ // {itemId: qty}
+  var R={}; S.hc.items.forEach(function(i){ R[i.id]=0; });
+  S.hc.moves.forEach(function(m){ if(to&&m.date>to) return; m.lines.forEach(function(l){ if(R[l.itemId]===undefined) R[l.itemId]=0;
+    if(m.type==='nhap' && (!branch||m.branch===branch)) R[l.itemId]+=l.qty;
+    if(m.type==='xuat' && (!branch||m.branch===branch)) R[l.itemId]-=l.qty;
+    if(m.type==='chuyen'){ if(branch){ if(m.branch===branch) R[l.itemId]-=l.qty; if(m.toBranch===branch) R[l.itemId]+=l.qty; } } }); });
+  return R;
+}
+function lowStock(S){ var out=[]; S.hc.branches.forEach(function(b){ var st=stock(S,b); S.hc.items.forEach(function(i){ if(i.min && st[i.id]<i.min && everIn(S,b,i.id)) out.push({branch:b,item:i,qty:st[i.id]}); }); }); return out; }
+function everIn(S, b, itemId){ return S.hc.moves.some(function(m){ return ((m.type==='nhap'&&m.branch===b)||(m.type==='chuyen'&&m.toBranch===b)) && m.lines.some(function(l){return l.itemId===itemId;}); }); }
+function hasStockAt(S, b){ return S.hc.moves.some(function(m){ return m.branch===b || m.toBranch===b; }); }
+function issueValue(S, m){ return m.lines.reduce(function(a,l){ return a+l.qty*(l.price||avgPrice(S,l.itemId,m.date)); },0); }
+/* Nhập – xuất – tồn theo tháng (số lượng và giá trị) */
+function nxt(S, month, branch){
+  var from=month+'-01', to=monthEnd(month), prev=addMonths(from,-1).slice(0,7);
+  var o=stock(S,branch,monthEnd(prev)), c=stock(S,branch,to);
+  return S.hc.items.map(function(i){ var inn=0, out=0;
+    S.hc.moves.forEach(function(m){ if(m.date<from||m.date>to) return; m.lines.forEach(function(l){ if(l.itemId!==i.id) return;
+      if(m.type==='nhap'&&(!branch||m.branch===branch)) inn+=l.qty; else if(m.type==='xuat'&&(!branch||m.branch===branch)) out+=l.qty;
+      else if(m.type==='chuyen'&&branch){ if(m.toBranch===branch) inn+=l.qty; if(m.branch===branch) out+=l.qty; } }); });
+    var p=avgPrice(S,i.id,to); return {item:i, open:o[i.id]||0, inn:inn, out:out, close:c[i.id]||0, price:p, value:(c[i.id]||0)*p};
+  });
+}
+/* Dùng vật tư theo phòng ban trong tháng so với định mức (giá trị) */
+function deptUsage(S, month){
+  var R={}; Object.keys(S.hc.quotas||{}).forEach(function(d){ R[d]={dept:d, quota:S.hc.quotas[d], used:0}; });
+  S.hc.moves.forEach(function(m){ if(m.type!=='xuat'||ym(m.date)!==month) return; var d=m.dept||'Khác'; R[d]=R[d]||{dept:d,quota:0,used:0}; R[d].used+=issueValue(S,m); });
+  return Object.keys(R).map(function(k){ return R[k]; }).sort(function(a,b){ return b.used-a.used; });
+}
+
+/* ----- Mua sắm: số cấp duyệt theo ngưỡng tiền ----- */
+function purchaseTotal(p){ return p.lines.reduce(function(a,l){ return a+Math.round(l.qty*l.price); },0); }
+function approvalLevels(S, total){ var t=S.hc.settings.approve; return total<t[0]?1:total<=t[1]?2:3; }
+var APPROVER = {1:'Trưởng bộ phận',2:'Trưởng phòng HCNS',3:'Ban giám đốc'};
+
+/* ----- Hợp đồng dịch vụ: kỳ thanh toán tiếp theo, ngày hết hạn ----- */
+function contractNext(c){ var p=addMonths((c.paidTo||prevMonth(ym(c.start)))+'-01',1).slice(0,7); return {period:p, due:p+'-'+String(c.dueDay||5).padStart(2,'0'), periodEnd:addMonths(p+'-01',(c.cycle||1)-1).slice(0,7)}; }
+function contractAlerts(S, today, days){
+  var out=[], lim=addDaysISO(today,days);
+  S.hc.contracts.forEach(function(c){ if(c.ended) return; var n=contractNext(c);
+    if(n.due<=lim && (!c.end||n.period<=ym(c.end))) out.push({c:c, kind:'pay', date:n.due, days:daysBetween(today,n.due), next:n});
+    if(c.end && c.end<=addDaysISO(today,Math.max(days,45))) out.push({c:c, kind:'renew', date:c.end, days:daysBetween(today,c.end)}); });
+  return out.sort(function(a,b){ return a.date<b.date?-1:1; });
+}
+function addDaysISO(d, n){ var x=new Date(d+'T00:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); }
+
+/* ----- Bảo trì định kỳ ----- */
+function maintDue(S, today, days){
+  var lim=addDaysISO(today,days||30);
+  return S.hc.assets.filter(function(a){ return a.maintEvery && ['Đã thanh lý','Mất'].indexOf(a.status)<0; }).map(function(a){
+    var next=addMonths(a.lastMaint||a.buyDate, a.maintEvery); return {a:a, next:next, days:daysBetween(today,next)}; })
+    .filter(function(x){ return x.next<=lim; }).sort(function(a,b){ return a.next<b.next?-1:1; });
+}
+
+/* ----- Lịch phòng: buổi học sinh từ lịch lớp + đặt phòng lẻ; phát hiện trùng ----- */
+function classSessions(S, from, to){
+  var out=[];
+  S.classes.forEach(function(c){ var sc=c.schedule; if(!sc||!sc.roomId) return; var p=S.programs.find(function(x){return x.id===c.programId;})||{};
+    var finish=addMonths(c.start,p.months||6);
+    for(var d=from; d<=to; d=addDaysISO(d,1)){ if(d<c.start||d>finish) continue; var dw=new Date(d+'T00:00:00Z').getUTCDay();
+      if(sc.days.indexOf(dw)>=0) out.push({id:'cls_'+c.id+'_'+d, roomId:sc.roomId, date:d, from:sc.from, to:sc.to, title:'Lớp '+c.code, classId:c.id, kind:'class'}); } });
+  return out;
+}
+function roomEvents(S, from, to){ return classSessions(S,from,to).concat(S.hc.bookings.filter(function(b){ return b.date>=from && b.date<=to; }).map(function(b){ return Object.assign({kind:'booking'},b); })); }
+function overlaps(a, b){ return a.roomId===b.roomId && a.date===b.date && a.from<b.to && b.from<a.to; }
+function bookingConflicts(S, bk){ return roomEvents(S,bk.date,bk.date).filter(function(e){ return e.id!==bk.id && overlaps(e,bk); }); }
+
+/* ----- Kiểm kê: so danh sách tài sản của chi nhánh với kết quả quét ----- */
+function auditResult(S, au){
+  var expect=S.hc.assets.filter(function(a){ return a.branch===au.branch && ['Đã thanh lý','Mất'].indexOf(a.status)<0 && a.buyDate<=au.date; });
+  var found=au.found||{}, rows=expect.map(function(a){ var f=found[a.id]; return {a:a, state: !f?'Thiếu':(f.roomId&&a.roomId&&f.roomId!==a.roomId)?'Sai vị trí':'Khớp', at:f&&f.roomId}; });
+  var extra=Object.keys(found).filter(function(id){ return !expect.some(function(a){return a.id===id;}); }).map(function(id){ var a=S.hc.assets.find(function(x){return x.id===id;}); return {a:a, state:'Thừa', at:found[id].roomId}; });
+  return rows.concat(extra);
+}
+
+/* ----- Chứng từ cuối kỳ "hc": khấu hao TSCĐ, phân bổ CCDC, ghi giảm tài sản thanh lý / mất, xuất kho vật tư ----- */
+function buildHcVoucher(S, month){
+  var lines=[], from=month+'-01', to=monthEnd(month);
+  S.hc.assets.forEach(function(a){
+    if(a.inBooks===false) return;
+    var v=depInMonth(a,month), acc=assetAcc(a);
+    if(v>0) lines.push(isTscd(a)?{dr:hcCostAcc(S,a,'tscd'),cr:'2141',amt:v,desc:'Khấu hao '+a.code+' '+a.name,asset:a.id}:{dr:hcCostAcc(S,a,'ccdc'),cr:'242',amt:v,desc:'Phân bổ CCDC '+a.code+' '+a.name,asset:a.id});
+    if(a.disposed && ym(a.disposed.date)===month){
+      var done=depTo(a,prevMonth(month)), remain=a.cost-done, why=(a.disposed.kind||'Thanh lý').toLowerCase();
+      if(isTscd(a)){ if(done) lines.push({dr:'2141',cr:acc,amt:done,desc:'Ghi giảm hao mòn '+a.code+' ('+why+')',asset:a.id}); if(remain) lines.push({dr:'811',cr:acc,amt:remain,desc:'Giá trị còn lại '+a.code+' ('+why+')',asset:a.id}); }
+      else if(remain) lines.push({dr:'811',cr:'242',amt:remain,desc:'Giá trị CCDC chưa phân bổ '+a.code+' ('+why+')',asset:a.id});
+    }
+  });
+  var by={};
+  S.hc.moves.forEach(function(m){ if(m.type!=='xuat'||m.date<from||m.date>to) return; var accN=hcCostAcc(S,{block:deptBlock(S,m.dept)},'vt'); by[accN]=(by[accN]||0)+issueValue(S,m); });
+  Object.keys(by).sort().forEach(function(k){ if(by[k]) lines.push({dr:k,cr:'152',amt:by[k],desc:'Xuất kho văn phòng phẩm, vật tư tháng '+month.slice(5)+'/'+month.slice(0,4)}); });
+  return {id:'sys_hc_'+month, type:'NVK', no:'HC'+month.replace('-',''), date:to, period:month, reason:'Khấu hao, phân bổ CCDC, xuất kho vật tư', desc:'Khấu hao TSCĐ, phân bổ CCDC và xuất kho vật tư tháng '+month.slice(5)+'/'+month.slice(0,4), p:null, lines:lines, posted:true, source:'hc'};
+}
+/* Chứng từ mua (chưa ghi sổ) gửi kế toán từ đơn mua đã nhận hàng */
+function purchaseVoucher(S, p, date){
+  var lines=[], vatT=0;
+  p.lines.forEach(function(l){ var amt=Math.round(l.qty*l.price), acc=l.kind==='vpp'?'152':l.kind==='ccdc'?'242':l.kind==='tscd'?(l.acc||'2112'):'6427';
+    lines.push({dr:acc,cr:'331',amt:amt,desc:l.name+' × '+l.qty}); vatT+=Math.round(amt*(p.vat==null?10:p.vat)/100); });
+  if(vatT) lines.push({dr:'1331',cr:'331',amt:vatT,desc:'Thuế GTGT đầu vào'});
+  return {type:'MDV', date:date, reason:'Mua hàng hóa, vật tư, tài sản (từ Hành chính)', p:{k:'ncc',id:p.supplier}, desc:'Mua theo đề xuất '+p.no+': '+p.title, posted:false, lines:lines, from:'hc', ref:p.id};
+}
+function contractVoucher(S, c, n, date){
+  var amt=c.amount*(c.cycle||1), vat=Math.round(amt*(c.vat||0)/100), per=n.period===n.periodEnd?('tháng '+n.period.slice(5)+'/'+n.period.slice(0,4)):('kỳ '+n.period+' → '+n.periodEnd);
+  var lines=[{dr:c.acc||'6427',cr:'331',amt:amt,desc:c.name+' '+per}]; if(vat) lines.push({dr:'1331',cr:'331',amt:vat,desc:'Thuế GTGT '+(c.vat)+'%'});
+  return {type:'MDV', date:date, reason:'Mua dịch vụ (thuê nhà, quảng cáo, dịch vụ khác)', p:{k:'ncc',id:c.supplier}, desc:'Đề nghị thanh toán '+c.name+' '+per, posted:false, lines:lines, from:'hc', ref:c.id};
+}
+/* Chi phí hành chính theo tháng (khấu hao + phân bổ + vật tư + dịch vụ hợp đồng), dùng cho báo cáo */
+function hcCosts(S, month){
+  var v=buildHcVoucher(S,month), dep=0, ccdc=0, vt=0;
+  v.lines.forEach(function(l){ if(l.cr==='2141'&&l.dr!=='2141') dep+=l.amt; else if(l.cr==='242'&&l.dr!=='811') ccdc+=l.amt; else if(l.cr==='152') vt+=l.amt; });
+  var svc=0; (S.acct?S.acct.vouchers:[]).forEach(function(x){ if(x.type==='MDV'&&ym(x.date)===month&&(x.from==='hc'||/thuê|Thuê/.test(x.desc||''))) x.lines.forEach(function(l){ if(/^64|^154/.test(l.dr)) svc+=l.amt; }); });
+  return {dep:dep, ccdc:ccdc, vt:vt, svc:svc, total:dep+ccdc+vt+svc};
+}
+
+/* ----- Dữ liệu mẫu Hành chính ----- */
+function seedHC(S){
+  var CG='Hà Nội – Cầu Giấy', TX='Hà Nội – Thanh Xuân', Q3='TP.HCM – Quận 3', BT='TP.HCM – Bình Thạnh';
+  S.hc = { branches:[CG,TX,Q3,BT], settings:{tscdMin:30000000, approve:[5000000,50000000]}, seq:{},
+    rooms:[
+      {id:'r1',branch:CG,floor:'Tầng 3',name:'P301',type:'Phòng học',cap:30},{id:'r2',branch:CG,floor:'Tầng 3',name:'P302',type:'Phòng học',cap:30},
+      {id:'r3',branch:CG,floor:'Tầng 4',name:'LAB 1',type:'Phòng lab',cap:24},{id:'r4',branch:CG,floor:'Tầng 4',name:'Phòng họp Sakura',type:'Phòng họp',cap:10},
+      {id:'r5',branch:CG,floor:'Tầng 5',name:'Văn phòng Cầu Giấy',type:'Văn phòng',cap:25},{id:'r6',branch:CG,floor:'Tầng 1',name:'Kho Cầu Giấy',type:'Kho',cap:0},
+      {id:'r7',branch:TX,floor:'Tầng 2',name:'P201',type:'Phòng học',cap:28},{id:'r8',branch:TX,floor:'Tầng 2',name:'P202',type:'Phòng lab',cap:24},
+      {id:'r9',branch:TX,floor:'Tầng 3',name:'Phòng họp Fuji',type:'Phòng họp',cap:8},
+      {id:'r10',branch:Q3,floor:'Tầng 1',name:'P101',type:'Phòng học',cap:30},{id:'r11',branch:Q3,floor:'Tầng 1',name:'P102',type:'Phòng học',cap:24},{id:'r12',branch:Q3,floor:'Tầng 2',name:'Phòng họp Hồ Gươm',type:'Phòng họp',cap:8},
+      {id:'r13',branch:BT,floor:'Tầng 5',name:'P501',type:'Phòng học',cap:25}],
+    assets:[], items:[], moves:[], requests:[], quotas:{'Tuyển sinh':1500000,'Đào tạo':2500000,'Marketing':600000,'Kế toán':800000,'HCNS':1200000},
+    bookings:[], contracts:[], incidents:[], purchases:[], audits:[], maint:[] };
+  var H=S.hc;
+  function asset(o){ o.id='a'+(H.assets.length+1); o.code=(o.kind==='TSCĐ'?'TS':'CC')+'-'+String(H.assets.length+1).padStart(4,'0'); o.status=o.status||'Đang dùng'; o.log=[{date:o.buyDate,text:'Ghi tăng '+(o.kind==='TSCĐ'?'tài sản cố định':'công cụ dụng cụ')+' – '+o.branch}]; H.assets.push(o); return o; }
+  asset({name:'Máy chủ Dell PowerEdge T350',kind:'TSCĐ',group:'Mạng, máy chủ',serial:'DL-T350-8821',supplier:'ncc4',buyDate:'2025-06-10',cost:85000000,months:60,warrantyTo:'2028-06-10',branch:CG,roomId:'r5',holder:''});
+  asset({name:'Điều hòa Daikin 5HP',kind:'TSCĐ',group:'Điều hòa, thiết bị điện',serial:'DK-FVA125-0031',supplier:'ncc4',buyDate:'2025-03-01',cost:32000000,months:60,warrantyTo:'2027-03-01',branch:CG,roomId:'r1',holder:'',maintEvery:6,lastMaint:'2026-06-10'});
+  asset({name:'Điều hòa Daikin 5HP',kind:'TSCĐ',group:'Điều hòa, thiết bị điện',serial:'DK-FVA125-0032',supplier:'ncc4',buyDate:'2025-03-01',cost:32000000,months:60,warrantyTo:'2027-03-01',branch:TX,roomId:'r7',holder:'',maintEvery:6,lastMaint:'2026-05-20'});
+  asset({name:'Màn hình tương tác Samsung 75"',kind:'TSCĐ',group:'Máy chiếu, màn hình',serial:'SS-WM75B-5512',supplier:'ncc4',buyDate:'2026-02-15',cost:48000000,months:60,warrantyTo:'2029-02-15',branch:CG,roomId:'r3',holder:''});
+  var lap=[['e1','2025-09-05'],['e2','2025-09-05'],['e6','2025-10-12'],['e11','2025-10-12'],['e12','2026-03-10'],['','2026-03-10']];
+  lap.forEach(function(x,i){ asset({name:'Laptop Dell Latitude 5440',kind:'CCDC',group:'Máy tính, laptop',serial:'DL5440-'+(7310+i),supplier:'ncc4',buyDate:x[1],cost:22000000,months:24,warrantyTo:addMonths(x[1],36),branch:i===3||i===4?CG:i===2?TX:CG,roomId:x[0]?'':'r6',holder:x[0],status:x[0]?(i===2?'Đang sửa':'Đang dùng'):'Trong kho'}); });
+  [['r1',CG],['r2',CG],['r7',TX],['r10',Q3],['r13',BT]].forEach(function(x,i){ asset({name:'Máy chiếu Epson EB-X51',kind:'CCDC',group:'Máy chiếu, màn hình',serial:'EP-X51-'+(2201+i),supplier:'ncc4',buyDate:'2025-08-20',cost:14000000,months:24,warrantyTo:'2027-08-20',branch:x[1],roomId:x[0],holder:'',maintEvery:6,lastMaint:i===3?'2026-04-15':'2026-08-25',status:i===3?'Hỏng':'Đang dùng'}); });
+  asset({name:'Máy in HP LaserJet Pro M404dn',kind:'CCDC',group:'Máy in, thiết bị văn phòng',serial:'HP-M404-1180',supplier:'ncc4',buyDate:'2025-05-12',cost:8500000,months:24,warrantyTo:'2026-05-12',branch:CG,roomId:'r5',holder:''});
+  asset({name:'Máy in HP LaserJet Pro M404dn',kind:'CCDC',group:'Máy in, thiết bị văn phòng',serial:'HP-M404-1181',supplier:'ncc4',buyDate:'2025-05-12',cost:8500000,months:24,warrantyTo:'2026-05-12',branch:Q3,roomId:'r12',holder:''});
+  [['r1',CG],['r7',TX],['r10',Q3]].forEach(function(x,i){ asset({name:'Bộ bàn ghế học viên 30 chỗ',kind:'CCDC',group:'Bàn ghế, nội thất',serial:'',supplier:'ncc4',buyDate:'2025-02-20',cost:18000000,months:36,warrantyTo:'',branch:x[1],roomId:x[0],holder:''}); });
+  [['r5',CG],['r7',TX],['r10',Q3]].forEach(function(x,i){ asset({name:'Bộ phát Wi-Fi UniFi U6 Pro',kind:'CCDC',group:'Mạng, máy chủ',serial:'UF-U6P-'+(91+i),supplier:'ncc4',buyDate:'2025-07-01',cost:4200000,months:24,warrantyTo:'2027-07-01',branch:x[1],roomId:x[0],holder:''}); });
+  asset({name:'Bàn họp 10 chỗ gỗ óc chó',kind:'CCDC',group:'Bàn ghế, nội thất',serial:'',supplier:'ncc4',buyDate:'2025-04-01',cost:12000000,months:36,warrantyTo:'',branch:CG,roomId:'r4',holder:''});
+  var oldPj=asset({name:'Máy chiếu Panasonic PT-LB383 (cũ)',kind:'CCDC',group:'Máy chiếu, màn hình',serial:'PN-LB383-77',supplier:'ncc4',buyDate:'2024-09-01',cost:12500000,months:24,warrantyTo:'2025-09-01',branch:TX,roomId:'',holder:'',status:'Đã thanh lý'});
+  oldPj.disposed={date:'2026-06-18',kind:'Thanh lý',note:'Hỏng bo nguồn, sửa không hiệu quả'}; oldPj.log.push({date:'2026-06-18',text:'Thanh lý: Hỏng bo nguồn, sửa không hiệu quả'});
+  H.assets.forEach(function(a){ if(a.holder){ var e=S.employees.find(function(x){return x.id===a.holder;}); a.log.push({date:a.buyDate,text:'Cấp phát cho '+(e?e.name:a.holder)}); } });
+  H.assets[6].log.push({date:'2026-12-02',text:'Gửi bảo hành: bàn phím liệt phím'});
+  // Vật tư
+  [['Giấy A4 Double A 70gsm','ram',20,75000],['Bút bi Thiên Long TL-027','hộp 20 cây',5,60000],['Mực in HP 76A','hộp',2,1850000],['Bút lông bảng trắng','hộp 10 cây',5,95000],['Sổ tay A5 in logo','cuốn',20,30000],
+   ['Nước uống La Vie 19L','bình',10,65000],['Giấy vệ sinh','bịch 10 cuộn',10,85000],['Kẹp giấy, ghim bấm','hộp',5,25000],['Pin AA (micro, điều khiển)','vỉ 4 viên',10,40000],['Hộp hồ sơ học viên','hộp 50 túi',3,180000]]
+   .forEach(function(x,i){ H.items.push({id:'i'+(i+1),code:'VT-'+String(i+1).padStart(3,'0'),name:x[0],unit:x[1],min:x[2],price:x[3]}); });
+  function move(o){ o.id='mv'+(H.moves.length+1); o.no=hcNo(S,o.type==='nhap'?'PN':o.type==='xuat'?'PX':'PCK'); H.moves.push(o); return o; }
+  function L(arr){ return arr.map(function(x){ return {itemId:x[0],qty:x[1],price:x[2]!=null?x[2]:(hcItem(S,x[0]).price)}; }); }
+  move({type:'nhap',date:'2025-12-31',branch:CG,ref:'Tồn đầu kỳ',by:'Dữ liệu mẫu',lines:L([['i1',130],['i2',22],['i3',6],['i4',24],['i5',80],['i6',40],['i7',40],['i8',16],['i9',30],['i10',10]])});
+  move({type:'nhap',date:'2025-12-31',branch:Q3,ref:'Tồn đầu kỳ',by:'Dữ liệu mẫu',lines:L([['i1',40],['i2',5],['i3',2],['i4',14],['i5',20],['i6',20],['i7',10],['i8',4],['i9',8],['i10',3]])});
+  move({type:'nhap',date:'2025-12-31',branch:TX,ref:'Tồn đầu kỳ',by:'Dữ liệu mẫu',lines:L([['i1',20],['i4',4],['i6',10],['i7',8]])});
+  var depts=[['Tuyển sinh',CG,[['i1',6],['i2',2],['i5',8]]],['Đào tạo',CG,[['i1',8],['i4',3],['i9',4],['i10',1]]],['HCNS',CG,[['i6',8],['i7',6]]],['Kế toán',CG,[['i1',4],['i8',2]]],['Đào tạo',Q3,[['i1',5],['i4',2],['i6',3]]]];
+  ['2026-08','2026-09','2026-10','2026-11'].forEach(function(m,k){ depts.forEach(function(d,j){ move({type:'xuat',date:m+'-'+String(8+j*3).padStart(2,'0'),branch:d[1],dept:d[0],by:'Dữ liệu mẫu',ref:'Cấp phát định kỳ',lines:L(d[2].map(function(x){return [x[0],x[1]+(k===3&&j===0?6:0)];}))}); }); });
+  move({type:'nhap',date:'2026-11-20',branch:CG,ref:'Đề xuất mua MS-0002',by:'Dữ liệu mẫu',lines:L([['i1',40,72000],['i5',30,29000],['i6',20,62000]])});
+  move({type:'xuat',date:'2026-11-03',branch:CG,dept:'Tuyển sinh',by:'Dữ liệu mẫu',ref:'Ngày hội tuyển sinh',lines:L([['i3',1],['i5',20]])});
+  move({type:'chuyen',date:'2026-10-16',branch:CG,toBranch:BT,by:'Dữ liệu mẫu',ref:'Chuẩn bị khai giảng Bình Thạnh',lines:L([['i1',5],['i4',2],['i6',4]])});
+  // Đề nghị cấp phát
+  function req(o){ o.id='rq'+(H.requests.length+1); o.no=hcNo(S,'DN'); H.requests.push(o); }
+  req({date:'2026-12-15',by:'u7',empId:'e2',dept:'Tuyển sinh',branch:CG,note:'Chuẩn bị tư vấn tuyển sinh khóa tháng 1',lines:[{itemId:'i5',qty:10},{itemId:'i2',qty:2}],status:'Chờ duyệt'});
+  req({date:'2026-12-12',by:'u3',empId:'e11',dept:'Kế toán',branch:CG,note:'In chứng từ cuối năm',lines:[{itemId:'i1',qty:10},{itemId:'i3',qty:1}],status:'Đã duyệt',approvedBy:'Nguyễn Văn Long',approvedAt:'2026-12-13'});
+  req({date:'2026-11-02',by:'u6',empId:'e1',dept:'Tuyển sinh',branch:CG,note:'Ngày hội tuyển sinh',lines:[{itemId:'i3',qty:1},{itemId:'i5',qty:20}],status:'Đã xuất',approvedBy:'Trần Quốc Bảo',approvedAt:'2026-11-02',moveId:'mv'+(H.moves.length-1)});
+  // Hợp đồng
+  [['ncc1','Thuê văn phòng & phòng học Cầu Giấy','Thuê mặt bằng',CG,18000000,10,1,'2025-01-01','2027-12-31','2026-11',1,'6427'],
+   ['ncc8','Thuê phòng học Quận 3','Thuê mặt bằng',Q3,22000000,10,1,'2025-04-01','2027-03-31','2026-11',5,'6427'],
+   ['ncc5','Internet cáp quang FPT 3 cơ sở','Internet',CG,1650000,10,3,'2025-01-01','2027-12-31','2026-12',10,'6427'],
+   ['ncc6','Vệ sinh văn phòng định kỳ','Vệ sinh',CG,6500000,8,1,'2025-06-01','2027-05-31','2026-11',5,'6427'],
+   ['ncc7','Bảo vệ 24/7 Cầu Giấy','Bảo vệ',CG,12000000,8,1,'2025-01-01','2026-12-31','2026-11',5,'6427'],
+   ['ncc9','Bảo trì điều hòa, máy chiếu','Bảo trì thiết bị',CG,4800000,8,6,'2025-03-01','2027-02-28','2026-11',15,'6427']]
+   .forEach(function(x,i){ H.contracts.push({id:'hd'+(i+1),no:'HĐ-'+String(i+1).padStart(3,'0')+'/'+x[7].slice(0,4),supplier:x[0],name:x[1],type:x[2],branch:x[3],amount:x[4],vat:x[5],cycle:x[6],start:x[7],end:x[8],paidTo:x[9],dueDay:x[10],acc:x[11],payments:[]}); });
+  // Sự cố
+  function inc(o){ o.id='sc'+(H.incidents.length+1); o.no=hcNo(S,'SC'); H.incidents.push(o); }
+  var pj=H.assets.find(function(a){return a.status==='Hỏng';});
+  inc({date:'2026-12-16',by:'u8',byName:'Nguyễn Thu Trang',branch:Q3,roomId:'r10',assetId:pj.id,title:'Máy chiếu P101 không lên hình',desc:'Bật nguồn có đèn nhưng không chiếu, lớp BR2405 phải dùng TV tạm.',priority:'Cao',status:'Mới'});
+  inc({date:'2026-12-14',by:'u5',byName:'Đỗ Thu Hà',branch:CG,roomId:'r1',assetId:H.assets[1].id,title:'Điều hòa P301 chảy nước',desc:'Nước nhỏ giọt xuống bàn đầu, cần vệ sinh máng thoát.',priority:'Trung bình',status:'Đang xử lý',assignee:'Đội bảo trì Hòa Phát',started:'2026-12-15'});
+  inc({date:'2026-12-03',by:'u6',byName:'Trần Quốc Bảo',branch:CG,roomId:'r5',assetId:'',title:'Wi-Fi tầng 5 chập chờn',desc:'Mất kết nối liên tục buổi chiều.',priority:'Trung bình',status:'Đã xong',assignee:'Phạm Thu Hằng',started:'2026-12-03',doneAt:'2026-12-04',result:'Khởi động lại bộ phát, đổi kênh 5GHz.'});
+  // Mua sắm
+  function pur(o){ o.id='ms'+(H.purchases.length+1); o.no=hcNo(S,'MS'); o.total=purchaseTotal(o); o.need=approvalLevels(S,o.total); o.approvals=o.approvals||[]; o.quotes=o.quotes||[]; o.log=o.log||[{date:o.date,text:'Tạo đề xuất'}]; H.purchases.push(o); return o; }
+  pur({date:'2026-12-10',by:'u5',byName:'Đỗ Thu Hà',dept:'HCNS',branch:Q3,title:'Thay 3 máy chiếu phòng học',reason:'Máy chiếu P101 hỏng, 2 máy cũ mờ.',lines:[{kind:'ccdc',name:'Máy chiếu Epson EB-X51',qty:3,price:14000000,group:'Máy chiếu, màn hình'}],status:'Chờ duyệt',approvals:[{lv:1,by:'Đỗ Thu Hà',date:'2026-12-10'}]});
+  pur({date:'2026-11-12',by:'u5',byName:'Đỗ Thu Hà',dept:'HCNS',branch:CG,title:'Văn phòng phẩm bổ sung quý 4',reason:'Giấy, sổ tay, nước uống dưới định mức.',lines:[{kind:'vpp',itemId:'i1',name:'Giấy A4 Double A 70gsm',qty:40,price:72000},{kind:'vpp',itemId:'i5',name:'Sổ tay A5 in logo',qty:30,price:29000},{kind:'vpp',itemId:'i6',name:'Nước uống La Vie 19L',qty:20,price:62000}],status:'Đã nhận hàng',supplier:'ncc3',approvals:[{lv:1,by:'Đỗ Thu Hà',date:'2026-11-12'}],quotes:[{supplier:'ncc3',amount:5050000,note:'Giao trong 2 ngày'}],chosen:0,orderedAt:'2026-11-14',receivedAt:'2026-11-20'});
+  pur({date:'2026-12-08',by:'u6',byName:'Trần Quốc Bảo',dept:'Tuyển sinh',branch:CG,title:'2 laptop cho tư vấn viên mới',reason:'Tuyển thêm 2 tư vấn viên từ tháng 1/2027.',lines:[{kind:'ccdc',name:'Laptop Dell Latitude 5440',qty:2,price:22000000,group:'Máy tính, laptop'}],status:'Đã duyệt',approvals:[{lv:1,by:'Trần Quốc Bảo',date:'2026-12-08'},{lv:2,by:'Đỗ Thu Hà',date:'2026-12-09'}],quotes:[{supplier:'ncc4',amount:43200000,note:'Bảo hành 3 năm'},{supplier:'ncc10',amount:44500000,note:'Tặng balo, chuột'}]});
+  pur({date:'2026-12-11',by:'u5',byName:'Đỗ Thu Hà',dept:'HCNS',branch:CG,title:'Hệ thống camera an ninh 3 cơ sở',reason:'Yêu cầu an ninh của tòa nhà, bảo vệ tài sản phòng lab.',lines:[{kind:'tscd',name:'Hệ thống camera IP + đầu ghi',qty:1,price:65000000,group:'Mạng, máy chủ',acc:'2112'}],status:'Chờ duyệt',approvals:[{lv:1,by:'Đỗ Thu Hà',date:'2026-12-11'},{lv:2,by:'Đỗ Thu Hà',date:'2026-12-11'}]});
+  // Kiểm kê
+  var cgA=H.assets.filter(function(a){return a.branch===CG && a.status!=='Đã thanh lý';}), found={};
+  cgA.slice(0,Math.max(1,cgA.length-3)).forEach(function(a,i){ found[a.id]={roomId:i===2?'r2':a.roomId,at:'2026-12-15'}; });
+  H.audits.push({id:'kk1',no:hcNo(S,'KK'),branch:CG,date:'2026-12-15',by:'Phạm Thu Hằng',status:'Đang kiểm',found:found});
+  // Lịch lớp & đặt phòng
+  var sch={c1:{roomId:'r1',days:[1,3,5],from:'18:30',to:'21:30'},c3:{roomId:'r10',days:[2,4,6],from:'18:00',to:'21:00'},c5:{roomId:'r7',days:[1,3,5],from:'18:30',to:'21:30'},c6:{roomId:'r2',days:[6,0],from:'08:00',to:'11:30'},
+    c9:{roomId:'r2',days:[1,3],from:'18:00',to:'21:00'},c10:{roomId:'r8',days:[2,4],from:'18:30',to:'21:30'},c11:{roomId:'r11',days:[1,3],from:'18:00',to:'21:00'},c12:{roomId:'r3',days:[2,4],from:'18:30',to:'21:30'},c4:{roomId:'r13',days:[6],from:'14:00',to:'17:00'},c2:{roomId:'r1',days:[2,4,6],from:'18:30',to:'21:30'}};
+  S.classes.forEach(function(c){ if(sch[c.id]) c.schedule=sch[c.id]; });
+  [['r4','2026-12-21','09:00','10:30','Họp giao ban tuyển sinh','u6'],['r4','2026-12-22','14:00','16:00','Phỏng vấn giảng viên','u5'],['r3','2026-12-26','09:00','12:00','Workshop AI cho học viên','u5'],
+   ['r12','2026-12-23','10:00','11:00','Họp phụ huynh BR2405','u8'],['r9','2026-12-24','15:00','16:30','Đào tạo nội bộ trợ giảng','u5']]
+   .forEach(function(x,i){ H.bookings.push({id:'bk'+(i+1),roomId:x[0],date:x[1],from:x[2],to:x[3],title:x[4],by:x[5]}); });
+  return S;
+}
+/* Số dư đầu kỳ của tài sản & kho đưa vào sổ ngày bắt đầu (tài sản mua trước ngày đầu kỳ) */
+function hcOpening(S, start){
+  var O={}, m0=prevMonth(start.slice(0,7)); function add(k,v){ if(v) O[k]=(O[k]||0)+v; }
+  S.hc.assets.forEach(function(a){ if(a.buyDate>=start) return; var acc=depTo(a,m0);
+    if(a.disposed && a.disposed.date<start) return;
+    if(isTscd(a)){ add(assetAcc(a),a.cost); add('2141',-acc); } else add('242',a.cost-acc); });
+  S.hc.moves.forEach(function(m){ if(m.type==='nhap' && m.date<start) add('152', m.lines.reduce(function(s,l){return s+l.qty*l.price;},0)); });
+  return O;
+}
+
 /* ----- Dữ liệu mẫu kế toán ----- */
 function seedAcct(S){
   S.acct = {
@@ -572,7 +859,7 @@ function seedAcct(S){
     banks:[{id:'vcb',name:'Vietcombank – CN Thành Công',no:'0451000123456'},{id:'tcb',name:'Techcombank – CN Cầu Giấy',no:'19036688990011'}],
     bankOpening:{vcb:900000000, tcb:300000000},
     opening:{'1111':50000000,'1121':1200000000,'4111':-1000000000,'4211':-250000000},
-    suppliers:[{id:'ncc1',name:'Công ty CP Đầu tư Tòa nhà Đông Đô',tax:'0101234567',note:'Thuê văn phòng, phòng học'},{id:'ncc2',name:'Công ty TNHH Quảng cáo Trực tuyến Sao Việt',tax:'0108765432',note:'Quảng cáo tuyển sinh'},{id:'ncc3',name:'Công ty TNHH Văn phòng phẩm Hồng Phát',tax:'0105556667',note:'Văn phòng phẩm'}],
+    suppliers:[{id:'ncc1',name:'Công ty CP Đầu tư Tòa nhà Đông Đô',tax:'0101234567',note:'Thuê văn phòng, phòng học'},{id:'ncc2',name:'Công ty TNHH Quảng cáo Trực tuyến Sao Việt',tax:'0108765432',note:'Quảng cáo tuyển sinh'},{id:'ncc3',name:'Công ty TNHH Văn phòng phẩm Hồng Phát',tax:'0105556667',note:'Văn phòng phẩm'},{id:'ncc4',name:'Công ty CP Thế Giới Số Trần Anh',tax:'0101111222',note:'Máy tính, thiết bị CNTT'},{id:'ncc5',name:'Công ty CP Viễn thông FPT',tax:'0101778163',note:'Internet'},{id:'ncc6',name:'Công ty TNHH Dịch vụ Vệ sinh Hoàn Mỹ',tax:'0106665554',note:'Vệ sinh văn phòng'},{id:'ncc7',name:'Công ty CP Dịch vụ Bảo vệ Long Hải',tax:'0102223334',note:'Bảo vệ'},{id:'ncc8',name:'Công ty TNHH Bất động sản Phú Nhuận',tax:'0312345678',note:'Thuê phòng học Quận 3'},{id:'ncc9',name:'Công ty TNHH Kỹ thuật Hòa Phát',tax:'0107654321',note:'Bảo trì điều hòa, máy chiếu'},{id:'ncc10',name:'Công ty CP Phong Vũ',tax:'0304998358',note:'Máy tính, linh kiện'}],
     customers:[{id:'kh1',name:'Công ty CP Công nghệ Ánh Dương',tax:'0109998887',note:'Đào tạo doanh nghiệp (B2B)'}],
     vouchers:[]
   };
@@ -597,9 +884,20 @@ function seedAcct(S){
   for(var a='2026-04'; a<='2026-10'; a=addMonths(a+'-01',1).slice(0,7)) putSystemVoucher(S, buildAllocation(S,a));
   putSystemVoucher(S, buildPayrollVoucher(S,'2026-10'));
   var pay=buildSalaryPayment(S,'2026-10','vcb','2026-11-05'); pay.no=nextNo(S,'UNC'); pay.posted=true; pay.by='Dữ liệu mẫu'; putSystemVoucher(S,pay);
+  if(S.hc){
+    var O=hcOpening(S,S.acct.start), tot=0; Object.keys(O).forEach(function(k){ S.acct.opening[k]=(S.acct.opening[k]||0)+O[k]; tot+=O[k]; }); S.acct.opening['4111']-=tot;
+    S.hc.assets.filter(function(a){return a.buyDate>=S.acct.start && a.buyDate<'2026-11-01';}).forEach(function(a){
+      var amt=a.cost, vat=Math.round(amt/10);
+      add({type:'MDV',date:a.buyDate,reason:'Mua hàng hóa, vật tư, tài sản (từ Hành chính)',p:{k:'ncc',id:a.supplier},desc:'Mua '+a.name+' ('+a.code+')',posted:true,from:'hc',lines:[{dr:assetAcc(a),cr:'331',amt:amt,desc:a.name},{dr:'1331',cr:'331',amt:vat,desc:'Thuế GTGT 10%'}]});
+      add({type:'UNC',date:addDaysISO(a.buyDate,7),reason:'Trả tiền nhà cung cấp',p:{k:'ncc',id:a.supplier},bank:'vcb',desc:'Thanh toán '+a.name,posted:true,lines:[{dr:'331',cr:'1121',crB:'vcb',amt:amt+vat,desc:'Thanh toán '+a.code}]});
+    });
+    var po=S.hc.purchases.find(function(p){return p.status==='Đã nhận hàng';});
+    if(po){ var pv=purchaseVoucher(S,po,po.receivedAt); add(pv); po.voucherId=pv.id; po.status='Chờ thanh toán'; po.log.push({date:po.receivedAt,text:'Nhận hàng, nhập kho'},{date:po.receivedAt,text:'Gửi đề nghị thanh toán sang kế toán ('+pv.no+')'}); }
+    for(var h='2026-01'; h<='2026-10'; h=addMonths(h+'-01',1).slice(0,7)) putSystemVoucher(S, buildHcVoucher(S,h));
+  }
   for(var c='2026-01'; c<='2026-10'; c=addMonths(c+'-01',1).slice(0,7)) putSystemVoucher(S, buildClosing(S,c));
   S.acct.lockedTo='2026-09';
   return S;
 }
 
-if(typeof module!=='undefined'&&module.exports){ module.exports={TRANSITIONS:TRANSITIONS,QUIT_REASONS:QUIT_REASONS,AGING:AGING,statusEvents:statusEvents,studentStats:studentStats,receivableAging:receivableAging,upcomingDue:upcomingDue,debtBy:debtBy,financeTrend:financeTrend,expenseMix:expenseMix,collectedByProgram:collectedByProgram,BLOCKS:BLOCKS,STATUSES:STATUSES,PLANS:PLANS,BONUS_TYPES:BONUS_TYPES,PERMS:PERMS,allPerms:allPerms,seed:seed,seedAuth:seedAuth,userPerms:userPerms,visibleEnrollment:visibleEnrollment,addMonths:addMonths,daysBetween:daysBetween,prevMonth:prevMonth,makeInstallments:makeInstallments,netPaid:netPaid,grossPaid:grossPaid,enrollmentState:enrollmentState,commissions:commissions,policyFor:policyFor,lookup:lookup,proposeRank:proposeRank,rankRow:rankRow,pitTax:pitTax,payroll:payroll,ACCOUNTS:ACCOUNTS,VTYPES:VTYPES,REASONS:REASONS,PARTNER_KINDS:PARTNER_KINDS,COST_ACC:COST_ACC,BH_RATES:BH_RATES,SYS_SOURCES:SYS_SOURCES,monthEnd:monthEnd,acctOf:acctOf,isLeaf:isLeaf,accNature:accNature,partnerReq:partnerReq,isLocked:isLocked,partnerName:partnerName,nextNo:nextNo,voucherTotal:voucherTotal,autoVouchers:autoVouchers,allVouchers:allVouchers,postedLines:postedLines,balances:balances,accBalance:accBalance,accountBook:accountBook,partnerLedger:partnerLedger,negativeMoney:negativeMoney,revenueSchedule:revenueSchedule,buildAllocation:buildAllocation,buildPayrollVoucher:buildPayrollVoucher,buildSalaryPayment:buildSalaryPayment,buildClosing:buildClosing,putSystemVoucher:putSystemVoucher,sysVoucher:sysVoucher,incomeStatement:incomeStatement,seedAcct:seedAcct,periodActivity:periodActivity}; }
+if(typeof module!=='undefined'&&module.exports){ module.exports={ASSET_STATUS:ASSET_STATUS,ASSET_GROUPS:ASSET_GROUPS,ROOM_TYPES:ROOM_TYPES,CONTRACT_TYPES:CONTRACT_TYPES,INCIDENT_STATUS:INCIDENT_STATUS,PURCHASE_KINDS:PURCHASE_KINDS,DOW:DOW,APPROVER:APPROVER,ym:ym,monthsBetween:monthsBetween,hcNo:hcNo,hcRoom:hcRoom,hcItem:hcItem,isTscd:isTscd,depStart:depStart,depMonthly:depMonthly,depTo:depTo,depInMonth:depInMonth,assetBook:assetBook,depSchedule:depSchedule,assetAcc:assetAcc,hcCostAcc:hcCostAcc,deptBlock:deptBlock,avgPrice:avgPrice,stock:stock,lowStock:lowStock,issueValue:issueValue,nxt:nxt,deptUsage:deptUsage,purchaseTotal:purchaseTotal,approvalLevels:approvalLevels,contractNext:contractNext,contractAlerts:contractAlerts,addDaysISO:addDaysISO,maintDue:maintDue,classSessions:classSessions,roomEvents:roomEvents,overlaps:overlaps,bookingConflicts:bookingConflicts,auditResult:auditResult,buildHcVoucher:buildHcVoucher,purchaseVoucher:purchaseVoucher,contractVoucher:contractVoucher,hcCosts:hcCosts,seedHC:seedHC,hcOpening:hcOpening,HE:HE,HE_DESC:HE_DESC,PROGRAM_GROUPS:PROGRAM_GROUPS,PROGRAMS_SEED:PROGRAMS_SEED,programHe:programHe,TRANSITIONS:TRANSITIONS,QUIT_REASONS:QUIT_REASONS,AGING:AGING,statusEvents:statusEvents,studentStats:studentStats,receivableAging:receivableAging,upcomingDue:upcomingDue,debtBy:debtBy,financeTrend:financeTrend,expenseMix:expenseMix,collectedByProgram:collectedByProgram,BLOCKS:BLOCKS,STATUSES:STATUSES,PLANS:PLANS,BONUS_TYPES:BONUS_TYPES,PERMS:PERMS,allPerms:allPerms,seed:seed,seedAuth:seedAuth,userPerms:userPerms,visibleEnrollment:visibleEnrollment,addMonths:addMonths,daysBetween:daysBetween,prevMonth:prevMonth,makeInstallments:makeInstallments,netPaid:netPaid,grossPaid:grossPaid,enrollmentState:enrollmentState,commissions:commissions,policyFor:policyFor,lookup:lookup,proposeRank:proposeRank,rankRow:rankRow,pitTax:pitTax,payroll:payroll,ACCOUNTS:ACCOUNTS,VTYPES:VTYPES,REASONS:REASONS,PARTNER_KINDS:PARTNER_KINDS,COST_ACC:COST_ACC,BH_RATES:BH_RATES,SYS_SOURCES:SYS_SOURCES,monthEnd:monthEnd,acctOf:acctOf,isLeaf:isLeaf,accNature:accNature,partnerReq:partnerReq,isLocked:isLocked,partnerName:partnerName,nextNo:nextNo,voucherTotal:voucherTotal,autoVouchers:autoVouchers,allVouchers:allVouchers,postedLines:postedLines,balances:balances,accBalance:accBalance,accountBook:accountBook,partnerLedger:partnerLedger,negativeMoney:negativeMoney,revenueSchedule:revenueSchedule,buildAllocation:buildAllocation,buildPayrollVoucher:buildPayrollVoucher,buildSalaryPayment:buildSalaryPayment,buildClosing:buildClosing,putSystemVoucher:putSystemVoucher,sysVoucher:sysVoucher,incomeStatement:incomeStatement,seedAcct:seedAcct,periodActivity:periodActivity}; }

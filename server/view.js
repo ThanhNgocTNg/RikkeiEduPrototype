@@ -21,7 +21,17 @@ function viewFor(S, me) {
   const hr = p['bl.view'] || p['ns.view'] || p['ph.view'] || p['p3.view'] || p['cc.view'];
   if (!hr) { out.rankings = {}; out.bonuses = []; out.penalties = []; out.policies = []; }
   if (!p['bl.view'] && !p['ns.view']) out.employees = S.employees.map((e) => ({ id: e.id, name: e.name, block: e.block, dept: e.dept, defaultRank: e.defaultRank }));
+  if (S.acct) out.hcSuppliers = S.acct.suppliers.map((x) => ({ id: x.id, name: x.name }));
   if (!p['kt.view'] && !p['kt.report']) delete out.acct;
+  if (S.hc && !p['hc.view']) {
+    // Không có quyền Hành chính: chỉ thấy danh mục cần để gửi yêu cầu + yêu cầu / tài sản của chính mình
+    const H = S.hc;
+    out.hc = { branches: H.branches, settings: H.settings, seq: {}, rooms: H.rooms, items: H.items.map((i) => ({ id: i.id, code: i.code, name: i.name, unit: i.unit, min: i.min, price: i.price })),
+      assets: H.assets.filter((a) => a.holder && a.holder === me.empId).map((a) => ({ id: a.id, code: a.code, name: a.name, kind: a.kind, group: a.group, serial: a.serial, branch: a.branch, roomId: a.roomId, holder: a.holder, status: a.status, buyDate: a.buyDate, cost: 0, months: a.months, log: [] })),
+      requests: H.requests.filter((r) => r.by === me.id || (p['hc.approve1'])), purchases: H.purchases.filter((x) => x.by === me.id || p['hc.approve1'] || p['hc.approve2'] || p['hc.approve3']),
+      incidents: H.incidents.filter((i) => i.by === me.id), bookings: H.bookings.map((b) => ({ id: b.id, roomId: b.roomId, date: b.date, from: b.from, to: b.to, title: b.title, by: b.by })),
+      moves: [], quotas: {}, contracts: [], audits: [], maint: [] };
+  }
   if (!p['sys.audit']) out.audit = [];
   return out;
 }

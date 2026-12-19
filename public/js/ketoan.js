@@ -110,15 +110,16 @@ P.muaban = function () {
 /* ========== Tổng hợp & cuối kỳ ========== */
 function closeSteps(m) {
   var end = mEnd(m), un = A_().vouchers.filter(function (v) { return !v.posted && v.date <= end; }).length, locked = isLocked(S, end);
-  var al = sysVoucher(S, 'alloc', m), pr = sysVoucher(S, 'payroll', m), sp = sysVoucher(S, 'salarypay', m), cl = sysVoucher(S, 'close', m), rk = !!(S.rankings[m] && S.rankings[m].locked);
+  var hv = S.hc && sysVoucher(S, 'hc', m), al = sysVoucher(S, 'alloc', m), pr = sysVoucher(S, 'payroll', m), sp = sysVoucher(S, 'salarypay', m), cl = sysVoucher(S, 'close', m), rk = !!(S.rankings[m] && S.rankings[m].locked);
   return [
     { k: 'post', t: 'Ghi sổ đủ chứng từ trong kỳ', d: un ? un + ' chứng từ chưa ghi sổ' : 'Không còn chứng từ chưa ghi sổ', done: !un },
     { k: 'alloc', t: 'Phân bổ doanh thu học phí', d: al ? 'Đã phân bổ ' + fmt(voucherTotal(al)) + ' ₫ (' + al.lines.length + ' học viên)' : 'Chuyển học phí đã thu (TK 3387) sang doanh thu (TK 5113) theo tiến độ khóa học', done: !!al, run: 'alloc' },
     { k: 'payroll', t: 'Hạch toán lương, bảo hiểm, thuế TNCN', d: pr ? 'Đã hạch toán ' + fmt(voucherTotal(pr)) + ' ₫' : rk ? 'Bảng lương đã chốt, sẵn sàng hạch toán' : 'Chờ HCNS chốt phân hạng tháng này', done: !!pr, run: rk ? 'payroll' : '' },
     { k: 'salarypay', t: 'Lập ủy nhiệm chi trả lương', d: sp ? (sp.posted ? 'Đã chi ' : 'Đã lập, chưa ghi sổ: ') + fmt(voucherTotal(sp)) + ' ₫' : 'Tạo sẵn ủy nhiệm chi theo thực nhận của từng người', done: !!(sp && sp.posted), run: pr ? 'salarypay' : '', opt: true },
+    S.hc ? { k: 'hc', t: 'Khấu hao TSCĐ, phân bổ CCDC, xuất kho vật tư', d: hv ? 'Đã hạch toán ' + fmt(voucherTotal(hv)) + ' ₫ (' + hv.lines.length + ' dòng)' : 'Lấy từ phân hệ Hành chính: tài sản đang dùng, CCDC, phiếu xuất kho văn phòng phẩm', done: !!hv, run: 'hc' } : null,
     { k: 'close', t: 'Kết chuyển lãi lỗ', d: cl ? 'Kết quả tháng: ' + (cl.profit >= 0 ? 'lãi ' : 'lỗ ') + fmt(Math.abs(cl.profit || 0)) + ' ₫' : 'Kết chuyển doanh thu, chi phí sang TK 911 và lợi nhuận sang TK 4212', done: !!cl, run: 'close' },
     { k: 'lock', t: 'Khóa sổ kỳ kế toán', d: locked ? 'Đã khóa, không ai sửa được chứng từ trong kỳ' : 'Sau khi khóa, chứng từ trong kỳ không sửa / xóa được', done: locked }
-  ];
+  ].filter(Boolean);
 }
 P.tonghop = function () {
   if (!S.acct) return noAcct();

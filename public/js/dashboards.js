@@ -92,7 +92,8 @@ P.dashtc = function () {
   var mix = expenseMix(S, from, m), mixRows = mix.slice(0, 6).map(function (r) { return { label: r.name, sub: 'TK ' + r.no + ' · ' + expGroup(r.no), val: r.amt }; });
   if (mix.length > 6) mixRows.push({ label: 'Khác', sub: (mix.length - 6) + ' tài khoản', val: mix.slice(6).reduce(function (a, r) { return a + r.amt; }, 0), color: 'var(--sub)' });
   var expT = mix.reduce(function (a, r) { return a + r.amt; }, 0); mixRows.forEach(function (r) { r.txt = mil(r.val) + ' <small>' + pctTxt(expT ? r.val / expT : 0) + '</small>'; });
-  var prog = collectedByProgram(S, from, m).map(function (r) { return { label: r.name, val: r.amt }; });
+  var cbp = collectedByProgram(S, from, m), heT = { dh: 0, nh: 0 }; cbp.forEach(function (r) { heT[programHe(byId(S.programs, r.id))] += r.amt; });
+  var prog = [{ label: HE.dh + ' (PTIT)', val: heT.dh, color: 'var(--c3)' }, { label: HE.nh, val: heT.nh, color: 'var(--c3)' }].concat(cbp.map(function (r) { var p = byId(S.programs, r.id); return { label: r.name, sub: programHe(p) === 'dh' ? 'Dài hạn' : (p.group || 'Ngắn hạn'), val: r.amt }; }));
   var agRows = AGING.map(function (a) { return { label: a[1], sub: ag[a[0]].n + ' học viên', val: ag[a[0]].amt, color: a[0] === 'nd' ? 'var(--c3)' : a[0] === 'bl' ? 'var(--sub)' : 'var(--c2)' }; }).filter(function (r) { return r.val > 0; });
   var plTag = pl >= 0 ? '<span class="tag g">Lãi</span>' : '<span class="tag w">Lỗ</span>';
   return pageHead('Tài chính – Kế toán', 'Dashboard tài chính', 'Lũy kế ' + mlabel(from).toLowerCase() + ' → ' + mlabel(m).toLowerCase() + '. Số liệu lấy từ chứng từ đã ghi sổ; doanh thu học phí chỉ lên khi đã chạy phân bổ cuối kỳ.') +
@@ -112,7 +113,7 @@ P.dashtc = function () {
     '<div class="card"><div class="ch"><h2>Số dư tiền cuối tháng</h2><span class="small mut">triệu ₫ · TK 111 + 112</span></div>' +
     lineChart({ cats: cats, tipCats: tipc, name: 'Số dư tiền', vals: T.map(function (r) { return r.cash; }) }) + '</div>' +
     '<div class="card"><div class="ch"><h2>Cơ cấu chi phí</h2><span class="small mut">lũy kế · triệu ₫</span></div>' + hbars(mixRows) + '</div>' +
-    '<div class="card"><div class="ch"><h2>Thực thu học phí theo chương trình</h2><span class="small mut">lũy kế, đã trừ hoàn · triệu ₫</span></div>' + hbars(prog) + '</div>' +
+    '<div class="card"><div class="ch"><h2>Thực thu học phí theo hệ & chương trình</h2><span class="small mut">lũy kế, đã trừ hoàn · triệu ₫</span></div>' + hbars(prog) + '</div>' +
     '<div class="card"><div class="ch"><h2>Tuổi nợ học phí</h2>' + (can('hv.view') ? '<a href="#/theodoi" data-act="tdTab" data-v="no">Chi tiết công nợ →</a>' : '') + '</div>' + hbars(agRows, { empty: 'Không còn công nợ học phí.' }) + '</div>' +
     '<div class="card"><div class="ch"><h2>Học phí đã thu, chờ ghi nhận doanh thu</h2><span class="small mut">TK 3387 · triệu ₫</span></div>' +
     lineChart({ cats: cats, tipCats: tipc, name: 'Học phí chờ phân bổ', vals: T.map(function (r) { return r.deferred; }) }) + '</div>' +
@@ -123,9 +124,10 @@ function D_add(m) { return addMonths(m + '-01', 1).slice(0, 7); }
 
 /* ====================== THEO DÕI TÌNH HÌNH HỌC VIÊN ====================== */
 P.theodoi = function () {
-  var tab = UI.tdTab || 'hoc', today = TODAY(), vis = function (en) { return visibleEnrollment(S, ME, en); };
+  var tab = UI.tdTab || 'hoc', today = TODAY(), vis = function (en) { return visibleEnrollment(S, ME, en) && (!UI.he || programHe(prog(cls(en.classId).programId)) === UI.he); };
   var seg = '<div class="seg">' + [['hoc', 'Tình trạng học'], ['no', 'Công nợ phải đóng']].map(function (x) { return '<a href="#/theodoi" data-act="tdTab" data-v="' + x[0] + '" class="' + (tab === x[0] ? 'on' : '') + '">' + x[1] + '</a>'; }).join('') + '</div>';
-  var head = pageHead('Học vụ', 'Theo dõi học viên', (can('hv.all') ? 'Toàn bộ học viên' : 'Học viên do bạn tư vấn') + ' · số liệu đến hôm nay ' + today + '.', seg);
+  var heSel = '<select data-ui="he" aria-label="Hệ đào tạo"><option value="">Cả hai hệ</option>' + ['dh', 'nh'].map(function (h) { return '<option value="' + h + '"' + (UI.he === h ? ' selected' : '') + '>' + HE[h] + '</option>'; }).join('') + '</select>';
+  var head = pageHead('Học vụ', 'Theo dõi học viên', (can('hv.all') ? 'Toàn bộ học viên' : 'Học viên do bạn tư vấn') + ' · số liệu đến hôm nay ' + today + '.', heSel + seg);
   return head + (tab === 'no' ? tdDebt(today, vis) : tdStatus(today, vis));
 };
 function stName(en) { var s = byId(S.students, en.studentId); return s; }

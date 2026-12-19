@@ -142,3 +142,34 @@ test('đổi trạng thái: chặn chuyển sai, bảo lưu cần ngày hẹn, q
   assert.strictEqual((await call(ck, 'status', { id: 'en1', status: 'Thôi học', reason: '', quitReason: 'Sai' })).status, 400);
   assert.strictEqual((await call(ck, 'status', { id: 'en1', status: 'Thôi học', quitReason: 'Khó khăn tài chính' })).status, 200);
 });
+
+test('hành chính: đề xuất mua > 50 triệu qua 3 cấp duyệt, nhận hàng sinh chứng từ chưa ghi sổ', async () => {
+  const tvv = await login('mai.tt@rikkei.edu.vn');
+  let r = await call(tvv, 'hcPur', { title: 'Máy chủ lab', branch: 'Hà Nội – Cầu Giấy', l0_kind: 'tscd', l0_name: 'Máy chủ', l0_qty: 1, l0_price: 60000000 });
+  assert.strictEqual(r.status, 200, await r.clone().text());
+  const p = (await r.json()).state.hc.purchases.slice(-1)[0];
+  assert.strictEqual(p.need, 3);
+  assert.strictEqual((await call(tvv, 'hcPurAct', { id: p.id, act: 'approve' })).status, 403);
+  const hcns = await login('ha.dt@rikkei.edu.vn'), bgd = await login('bgd@rikkei.edu.vn');
+  assert.strictEqual((await call(hcns, 'hcPurAct', { id: p.id, act: 'approve' })).status, 200);
+  assert.strictEqual((await call(hcns, 'hcPurAct', { id: p.id, act: 'approve' })).status, 200);
+  assert.strictEqual((await call(hcns, 'hcPurAct', { id: p.id, act: 'approve' })).status, 403, 'cấp 3 chỉ BGĐ');
+  assert.strictEqual((await call(bgd, 'hcPurAct', { id: p.id, act: 'approve' })).status, 200);
+  assert.strictEqual((await call(hcns, 'hcPurAct', { id: p.id, act: 'quote', supplier: 'ncc4', amount: 58000000 })).status, 200);
+  assert.strictEqual((await call(hcns, 'hcPurAct', { id: p.id, act: 'order', quote: 0 })).status, 200);
+  r = await call(hcns, 'hcPurAct', { id: p.id, act: 'receive', date: '2026-12-10' });
+  assert.strictEqual(r.status, 200, await r.clone().text());
+  assert.strictEqual((await r.json()).state.acct, undefined, 'HCNS không nhận sổ kế toán');
+  const S = (await (await fetch(base + '/api/state', { headers: { Cookie: await login('admin@rikkei.edu.vn') } })).json()).state, q = S.hc.purchases.find((x) => x.id === p.id);
+  assert.strictEqual(q.status, 'Chờ thanh toán');
+  assert.ok(S.hc.assets.some((a) => a.buyDate === '2026-12-10' && a.cost === 58000000));
+  const v = S.acct.vouchers.find((x) => x.id === q.voucherId);
+  assert.ok(v && !v.posted && v.lines.some((l) => l.cr === '331'));
+});
+
+test('hành chính: nhân viên chỉ đặt được phòng họp, trùng lịch bị chặn', async () => {
+  const tvv = await login('mai.tt@rikkei.edu.vn');
+  assert.strictEqual((await call(tvv, 'hcBook', { roomId: 'r1', date: '2026-12-22', from: '09:00', to: '10:00', title: 'Họp' })).status, 400);
+  assert.strictEqual((await call(tvv, 'hcBook', { roomId: 'r4', date: '2026-12-22', from: '09:00', to: '10:00', title: 'Họp nhóm' })).status, 200);
+  assert.strictEqual((await call(tvv, 'hcBook', { roomId: 'r4', date: '2026-12-22', from: '09:30', to: '10:30', title: 'Họp khác' })).status, 400);
+});

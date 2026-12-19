@@ -1,6 +1,6 @@
 # Rikkei Education – Hệ thống quản trị nội bộ (prototype)
 
-Web app cho phòng **Hành chính Nhân sự** và **Kế toán**: học viên – học phí – công nợ, hoa hồng tư vấn, nhân sự, phân hạng và lương 3P, **kế toán tổ chức theo kiểu MISA** (quỹ, ngân hàng, mua bán & công nợ, cuối kỳ, sổ sách, báo cáo), phân quyền theo vai trò.
+Web app cho phòng **Hành chính Nhân sự** và **Kế toán**: học viên – học phí – công nợ, hoa hồng tư vấn, nhân sự, phân hạng và lương 3P, **kế toán tổ chức theo kiểu MISA** (quỹ, ngân hàng, mua bán & công nợ, cuối kỳ, sổ sách, báo cáo), **hành chính** (tài sản + tem QR, kiểm kê, văn phòng phẩm & kho, phòng học, hợp đồng dịch vụ, mua sắm nhiều cấp duyệt), chương trình chia hệ dài hạn (PTIT) / ngắn hạn, phân quyền theo vai trò.
 
 **Tiến độ hiện tại:** xem [`docs/PROGRESS.md`](docs/PROGRESS.md) · phiên bản trong [`version.json`](version.json).
 

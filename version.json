@@ -1,7 +1,7 @@
 {
   "app": "Rikkei Education – Quản trị nội bộ",
-  "version": "0.6.0",
-  "stage": "Prototype · GĐ0–GĐ2 + lõi GĐ4",
-  "stageDetail": "GĐ0 Nền tảng ✔ · GĐ1 Học viên & học phí ✔ (có theo dõi bảo lưu, thôi học, tuổi nợ) · GĐ2 Nhân sự & lương 3P ✔ · GĐ3 Hành chính ✗ · GĐ4 Kế toán 🟡 (quỹ, ngân hàng, mua bán, cuối kỳ, sổ sách theo kiểu MISA, dashboard tài chính)",
+  "version": "0.7.0",
+  "stage": "Prototype · GĐ0–GĐ3 + lõi GĐ4",
+  "stageDetail": "GĐ0 Nền tảng ✔ · GĐ1 Học viên & học phí ✔ (chương trình chia hệ dài hạn PTIT / ngắn hạn, theo dõi bảo lưu, thôi học, tuổi nợ) · GĐ2 Nhân sự & lương 3P ✔ · GĐ3 Hành chính ✔ (tài sản + QR, kiểm kê, văn phòng phẩm & kho, phòng học, hợp đồng, mua sắm nhiều cấp duyệt) · GĐ4 Kế toán 🟡 (quỹ, ngân hàng, mua bán, cuối kỳ, khấu hao TSCĐ/CCDC, sổ sách theo kiểu MISA, dashboard tài chính)",
   "updated": "2026-12-20"
 }

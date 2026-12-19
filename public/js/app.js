@@ -49,10 +49,10 @@ function pageHead(crumb,title,sub,actions){ return '<div class="head"><div><div 
 function roleNames(u){ return (u.roles||[]).map(function(r){return S.roles[r]?S.roles[r].name:r;}).join(', '); }
 
 /* ---- điều hướng ---- */
-var NAV=[['Học vụ',[['','Tổng quan','home','dash.view'],['hocvien','Học viên & công nợ','users','hv.view'],['theodoi','Theo dõi học viên','history','hv.view'],['hoahong','Hoa hồng tư vấn','percent','hh.view']]],
+var NAV=[['Học vụ',[['','Tổng quan','home','dash.view'],['hocvien','Học viên & công nợ','users','hv.view'],['theodoi','Theo dõi học viên','history','hv.view'],['chuongtrinh','Chương trình & lớp','book','hv.view|ct.edit'],['hoahong','Hoa hồng tư vấn','percent','hh.view']]],
  ['Nhân sự & lương',[['nhansu','Hồ sơ nhân sự','idcard','ns.view'],['phanhang','Phân hạng tháng','layers','ph.view'],['bangluong','Bảng lương','table','bl.view'],['thuong','Thưởng P3 & phạt','gift','p3.view'],['cochel','Cơ chế lương 3P','sliders','cc.view']]],
  ['Tài chính – Kế toán',[['dashtc','Dashboard tài chính','trend','kt.report|kt.view'],['taichinh','Tổng quan tài chính','wallet','kt.view'],['quy','Quỹ tiền mặt','cash','kt.view'],['nganhang','Ngân hàng','wallet','kt.view'],['muaban','Mua bán & công nợ','percent','kt.view'],['tonghop','Tổng hợp & cuối kỳ','check','kt.view'],['baocao','Sổ sách & báo cáo','book','kt.report'],['danhmuc','Danh mục kế toán','table','kt.view']]],
- ['Vận hành',[['hanhchinh','Tài sản & VPP','box','dash.view']]],
+ ['Hành chính',[['yeucau','Yêu cầu của tôi','inbox','hc.request'],['hanhchinh','Tổng quan hành chính','box','hc.view'],['taisan','Tài sản & CCDC','qr','hc.view'],['kho','Văn phòng phẩm & kho','inbox','hc.view'],['phong','Phòng học & sự cố','door','hc.view'],['hopdong','Hợp đồng dịch vụ','doc','hc.view'],['muasam','Mua sắm','cart','hc.view|hc.request'],['bchc','Báo cáo hành chính','table','hc.view']]],
  ['Hệ thống',[['phanquyen','Tài khoản & phân quyền','shield','sys.users'],['nhatky','Nhật ký hoạt động','history','sys.audit'],['caidat','Cài đặt & dữ liệu','settings','sys.settings|sys.data']]]];
 var ROUTE_PERM={hv:'hv.view'}; NAV.forEach(function(g){g[1].forEach(function(i){ROUTE_PERM[i[0]]=i[3];});});
 function firstAllowed(){ for(var i=0;i<NAV.length;i++) for(var j=0;j<NAV[i][1].length;j++) if(can(NAV[i][1][j][3])) return NAV[i][1][j][0]; return null; }
@@ -66,6 +66,7 @@ function pending(){
     var un=S.acct.vouchers.filter(function(v){return !v.posted;}).length; if(can('kt.post') && un) out.push(['book',un+' chứng từ kế toán chưa ghi sổ','#/taichinh']);
     if(can('kt.close') && !isLocked(S,monthEnd(m)) && !sysVoucher(S,'close',m)) out.push(['check','Cuối kỳ '+mlabel(m).toLowerCase()+' chưa kết chuyển lãi lỗ','#/tonghop']);
   }
+  if(typeof hcTodo==='function') out=out.concat(hcTodo());
   if(can('hv.status')){ var t=TODAY(), rs=S.enrollments.filter(function(en){ return en.status==='Bảo lưu' && en.reserve && en.reserve.until && daysBetween(t,en.reserve.until)<=14 && visibleEnrollment(S,ME,en); }).length;
     if(rs) out.push(['history',rs+' học viên bảo lưu sắp đến (hoặc đã quá) ngày hẹn quay lại','#/theodoi']); }
   return out;
@@ -116,20 +117,21 @@ P.hocvien=function(){
     var q=UI.q.toLowerCase();
     if(q && (s.name+' '+s.code+' '+s.phone).toLowerCase().indexOf(q)<0) return;
     if(UI.prog && c.programId!==UI.prog) return;
+    if(UI.he && programHe(prog(c.programId))!==UI.he) return;
     if(UI.st && en.status!==UI.st) return;
     if(UI.debt && st.debt<=0) return;
     list.push([en,s,c,st]);
   });
   list.sort(function(a,b){return b[3].overdueDays-a[3].overdueDays || b[3].debt-a[3].debt;});
-  var po=S.programs.map(function(p){return '<option value="'+p.id+'"'+(UI.prog===p.id?' selected':'')+'>'+esc(p.name)+'</option>';}).join('');
+  var po=S.programs.filter(function(p){return !UI.he||programHe(p)===UI.he;}).map(function(p){return '<option value="'+p.id+'"'+(UI.prog===p.id?' selected':'')+'>'+esc(p.name)+'</option>';}).join('');
   var seg='<div class="seg">'+[''].concat(STATUSES).map(function(x){return '<a href="#/hocvien" data-act="setSt" data-v="'+x+'" class="'+(UI.st===x?'on':'')+'">'+(x||'Tất cả')+'</a>';}).join('')+'</div>';
   return pageHead('Học vụ','Học viên & công nợ học phí',mine?'Bạn đang xem các học viên do bạn tư vấn.':'Mỗi dòng là một lần ghi danh. Bấm tên học viên để thu tiền, đổi trạng thái, hoàn phí.',can('hv.enroll')?'<button class="btn p" data-act="enrollForm">'+ic('plus')+'Ghi danh mới</button>':'')+
   '<div class="kpis">'+kpi('Tổng phải thu',mil(T.pay)+' <small>triệu ₫</small>','wallet','',T.n+' ghi danh')+kpi('Đã thu (ròng)',mil(T.paid)+' <small>triệu ₫</small>','cash','g')+kpi('Còn nợ',mil(T.debt)+' <small>triệu ₫</small>','alert','b')+kpi('Trong đó quá hạn','<span class="red">'+mil(T.od)+'</span> <small>triệu ₫</small>','alert','r')+'</div>'+
-  '<div class="card flush"><div class="ch">'+seg+'<div class="row"><input data-ui="q" value="'+esc(UI.q)+'" placeholder="Lọc theo tên, mã, SĐT" style="width:220px" aria-label="Lọc học viên"><select data-ui="prog" aria-label="Chương trình"><option value="">Mọi chương trình</option>'+po+'</select><label class="row small" style="gap:6px"><input type="checkbox" data-ui="debt" '+(UI.debt?'checked':'')+'>Chỉ còn nợ</label></div></div>'+
+  '<div class="card flush"><div class="ch">'+seg+'<div class="row"><input data-ui="q" value="'+esc(UI.q)+'" placeholder="Lọc theo tên, mã, SĐT" style="width:220px" aria-label="Lọc học viên"><select data-ui="he" aria-label="Hệ đào tạo"><option value="">Cả hai hệ</option>'+['dh','nh'].map(function(h){return '<option value="'+h+'"'+(UI.he===h?' selected':'')+'>'+HE[h]+'</option>';}).join('')+'</select><select data-ui="prog" aria-label="Chương trình"><option value="">Mọi chương trình</option>'+po+'</select><label class="row small" style="gap:6px"><input type="checkbox" data-ui="debt" '+(UI.debt?'checked':'')+'>Chỉ còn nợ</label></div></div>'+
   '<div class="tw"><table><thead><tr><th>Học viên</th><th>Chương trình · Lớp</th><th>Trạng thái</th><th class="r">Phải đóng</th><th class="r">Đã đóng</th><th class="r">Còn nợ</th><th>Đợt kế tiếp</th><th>Tư vấn viên</th></tr></thead><tbody>'+
   (list.map(function(x){var en=x[0],s=x[1],c=x[2],st=x[3]; var nx=st.next?(st.overdueDays>0?'<span class="tag e plain">Quá hạn '+st.overdueDays+' ngày</span>':'<span class="mut">Đợt '+st.next.no+' · '+st.next.due+'</span>'):'<span class="mut">—</span>'; if(en.status==='Bảo lưu') nx='<span class="mut">Tạm dừng</span>';
     var pct=en.payable?Math.round(st.net/en.payable*100):0;
-    return '<tr><td>'+who(s.name,s.code+' · '+s.phone,'#/hv/'+s.id)+'</td><td>'+esc(prog(c.programId).name)+'<div class="small mut">'+esc(c.code)+' · '+esc(c.branch)+'</div></td><td>'+stTag(en.status)+'</td><td class="r">'+fmt(en.payable)+'</td><td class="r">'+fmt(st.net)+'<div class="bar" style="margin-top:6px;width:90px;margin-left:auto"><i style="width:'+Math.min(100,pct)+'%"></i></div></td><td class="r"><b>'+fmt(st.debt)+'</b></td><td>'+nx+'</td><td>'+en.consultants.map(function(c){return esc(emp(c.empId).name)+(c.pct<100?' <span class="mut">'+c.pct+'%</span>':'');}).join('<br>')+'</td></tr>';}).join('')||'<tr><td colspan="8" class="empty">Không có dữ liệu phù hợp.</td></tr>')+
+    return '<tr><td>'+who(s.name,s.code+' · '+s.phone,'#/hv/'+s.id)+'</td><td>'+esc(prog(c.programId).name)+'<div class="small mut">'+(programHe(prog(c.programId))==='dh'?'<span class="tag br plain" style="padding:1px 7px">Dài hạn</span> ':'')+esc(c.code)+' · '+esc(c.branch)+'</div></td><td>'+stTag(en.status)+'</td><td class="r">'+fmt(en.payable)+'</td><td class="r">'+fmt(st.net)+'<div class="bar" style="margin-top:6px;width:90px;margin-left:auto"><i style="width:'+Math.min(100,pct)+'%"></i></div></td><td class="r"><b>'+fmt(st.debt)+'</b></td><td>'+nx+'</td><td>'+en.consultants.map(function(c){return esc(emp(c.empId).name)+(c.pct<100?' <span class="mut">'+c.pct+'%</span>':'');}).join('<br>')+'</td></tr>';}).join('')||'<tr><td colspan="8" class="empty">Không có dữ liệu phù hợp.</td></tr>')+
   '</tbody></table></div></div>';
 };
 
@@ -241,7 +243,6 @@ P.cochel=function(){
   '<div class="grid2"><div class="card"><div class="ch"><h2>P1 · Lương cứng theo hạng</h2><span class="tag plain">hằng tháng</span></div>'+ranksH+'</div><div class="card"><div class="ch"><h2>P2 · Lương nhiệm vụ</h2><span class="tag plain">hằng tháng</span></div>'+p2H+'</div></div>'+sim+'</div></div>';
 };
 
-P.hanhchinh=function(){ return pageHead('Vận hành','Tài sản & văn phòng phẩm','')+note('i','Phân hệ Hành chính (Giai đoạn 3) chưa có trong bản thử này. Xem đặc tả ở Mục 5 của tài liệu PRD.'); };
 
 /* ---------- Tài khoản & phân quyền ---------- */
 P.phanquyen=function(){
@@ -303,7 +304,7 @@ A.enrollForm=function(d){
   if(!can('hv.enroll')) return;
   var mineOnly=!can('hv.all');
   var so='<option value="">— Học viên mới —</option>'+S.students.filter(function(s){return !mineOnly||S.enrollments.some(function(e){return e.studentId===s.id&&visibleEnrollment(S,ME,e);});}).map(function(s){return '<option value="'+s.id+'"'+(s.id===d.sid?' selected':'')+'>'+esc(s.name)+' · '+s.code+'</option>';}).join('');
-  var co=S.classes.map(function(c){var p=prog(c.programId);return '<option value="'+c.id+'">'+esc(c.code)+' · '+esc(p.name)+' · '+fmt(p.price)+' ₫ · KG '+c.start+'</option>';}).join('');
+  var co=['dh','nh'].map(function(h){ return '<optgroup label="'+HE[h]+'">'+S.classes.filter(function(c){return programHe(prog(c.programId))===h;}).map(function(c){var p=prog(c.programId);return '<option value="'+c.id+'">'+esc(c.code)+' · '+esc(p.name)+' · '+fmt(p.price)+' ₫/'+(p.unit||'khóa')+' · KG '+c.start+'</option>';}).join('')+'</optgroup>'; }).join('');
   var po=Object.keys(PLANS).map(function(k){return '<option value="'+k+'"'+(k==='d3'?' selected':'')+'>'+PLANS[k].name+'</option>';}).join('');
   var eo=empOpts(ME.empId,function(e){return e.block==='kd';});
   openModal('<div><h2 style="font-size:20px">Ghi danh mới</h2><p class="sub">Hệ thống tự lấy học phí theo lớp và sinh lịch thu theo mẫu đã chọn.</p></div><form data-form="enroll"><div class="fg"><label class="f">Học viên<select name="sid">'+so+'</select></label><label class="f">Họ tên (nếu học viên mới)<input name="name"></label>'+
@@ -321,7 +322,7 @@ A.refundForm=function(d){ var en=byId(S.enrollments,d.id), st=enrollmentState(S,
 A.empForm=function(d){ var e=byId(S.employees,d.id)||{block:'kd',dependents:0,defaultRank:'L3',boSalary:0,name:'',dept:''};
   openModal('<div><h2 style="font-size:20px">'+(d.id?'Sửa':'Thêm')+' nhân sự</h2></div><form data-form="emp"><input type="hidden" name="id" value="'+(d.id||'')+'"><div class="fg"><label class="f">Họ tên<input name="name" required value="'+esc(e.name)+'"></label><label class="f">Phòng ban<input name="dept" value="'+esc(e.dept)+'"></label>'+
   '<label class="f">Khối lương<select name="block">'+Object.keys(BLOCKS).map(function(k){return '<option value="'+k+'"'+(k===e.block?' selected':'')+'>'+BLOCKS[k]+'</option>';}).join('')+'</select></label><label class="f">Hạng mặc định<select name="defaultRank">'+['L1','L2','L3','L4','L5'].map(function(x){return '<option'+(x===e.defaultRank?' selected':'')+'>'+x+'</option>';}).join('')+'</select></label>'+
-  '<label class="f">Số người phụ thuộc<input name="dependents" type="number" min="0" value="'+(e.dependents||0)+'"></label><label class="f">Lương cứng (chỉ khối BO)<input name="boSalary" type="number" value="'+(e.boSalary||0)+'"></label></div>'+mfoot('Lưu')+'</form>'); };
+  '<label class="f">Ngày nghỉ việc (nếu có)<input name="leftDate" type="date" value="'+(e.leftDate||'')+'"></label><label class="f">Số người phụ thuộc<input name="dependents" type="number" min="0" value="'+(e.dependents||0)+'"></label><label class="f">Lương cứng (chỉ khối BO)<input name="boSalary" type="number" value="'+(e.boSalary||0)+'"></label></div>'+mfoot('Lưu')+'</form>'); };
 A.bonusForm=function(){
   openModal('<div><h2 style="font-size:20px">Tạo đợt P3</h2><p class="sub">Đợt mới ở trạng thái chờ BGĐ duyệt.</p></div><form data-form="bonusCreate"><div class="fg"><label class="f full">Tên đợt<input name="name" required placeholder="VD: Thưởng bù cuối năm 2026"></label><label class="f">Loại khoản<select name="type">'+BONUS_TYPES.map(function(t){return '<option>'+t+'</option>';}).join('')+'</select></label><label class="f">Kỳ chi<select name="month">'+monthOpts(UI.month)+'</select></label></div>'+
   '<div class="tw" style="max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:12px"><table><thead><tr><th>Nhân sự</th><th class="r">Số tiền (₫)</th></tr></thead><tbody>'+S.employees.map(function(e){return '<tr><td>'+who(e.name,BLOCKS[e.block])+'</td><td class="r"><input class="n" style="width:150px" type="number" name="amt_'+e.id+'" min="0" aria-label="Số tiền '+esc(e.name)+'"></td></tr>';}).join('')+'</tbody></table></div>'+mfoot('Lưu đợt P3')+'</form>'); };
@@ -363,7 +364,7 @@ function download(name, text, type){ var a=document.createElement('a'); a.href=U
 document.addEventListener('click',function(e){
   var bt=e.target.closest('.btn,.flow,.acc button');
   if(bt){ var rc=bt.getBoundingClientRect(), d=Math.max(rc.width,rc.height), rp=document.createElement('span'); rp.className='rp'; rp.style.cssText='width:'+d+'px;height:'+d+'px;left:'+(e.clientX-rc.left-d/2)+'px;top:'+(e.clientY-rc.top-d/2)+'px'; if(bt.classList.contains('btn')){ bt.appendChild(rp); setTimeout(function(){rp.remove();},600); } }
-  var a=e.target.closest('[data-act]'); if(a&&A[a.dataset.act]){ A[a.dataset.act](a.dataset,e); }
+  var a=e.target.closest('[data-act]'); if(a&&A[a.dataset.act]){ if(a.tagName==='A'&&a.getAttribute('href')==='#') e.preventDefault(); A[a.dataset.act](a.dataset,e); }
   if(!e.target.closest('.pop,[data-act=pop]')) document.querySelectorAll('.pop.open').forEach(function(p){p.classList.remove('open');});
   if(e.target.id==='modal') closeModal(); });
 document.addEventListener('keydown',function(e){ if(e.key==='Escape') closeModal(); if(e.key==='Enter' && e.target.id==='gsearch'){ UI.q=e.target.value; UI.debt=false; UI.st=''; if(location.hash!=='#/hocvien') location.hash='#/hocvien'; else render(); } });

@@ -41,6 +41,16 @@ if (!S.audit) S.audit = [];
     D.seedAcct(S); changed = true;
     console.log('Đã nâng cấp dữ liệu: thêm phân hệ Tài chính – Kế toán (v0.4.0).');
   }
+  if (!S.hc) { // v0.7.0: phân hệ Hành chính + hệ đào tạo
+    const fresh = D.seedAuth({});
+    Object.keys(fresh.roles).forEach((r) => { if (!S.roles[r]) { S.roles[r] = fresh.roles[r]; return; } fresh.roles[r].perms.filter((k) => k.startsWith('hc.') || k === 'ct.edit').forEach((k) => { if (!S.roles[r].perms.includes(k)) S.roles[r].perms.push(k); }); });
+    S.programs.forEach((p) => { const sp = D.PROGRAMS_SEED.find((x) => x.id === p.id); if (sp) Object.keys(sp).forEach((k) => { if (p[k] === undefined || k === 'he' || k === 'group' || k === 'name') p[k] = sp[k]; }); else if (!p.he) p.he = p.type === 'Dài hạn' ? 'dh' : 'nh'; });
+    D.PROGRAMS_SEED.forEach((sp) => { if (!S.programs.some((p) => p.id === sp.id)) S.programs.push(Object.assign({}, sp)); });
+    if (S.acct) { ['ncc4', 'ncc5', 'ncc6', 'ncc7', 'ncc8', 'ncc9', 'ncc10'].forEach((id) => { const x = D.seed().acct.suppliers.find((s) => s.id === id); if (x && !S.acct.suppliers.some((s) => s.id === id)) S.acct.suppliers.push(x); }); }
+    D.seedHC(S);
+    if (S.acct) { const O = D.hcOpening(S, S.acct.start); let tot = 0; Object.keys(O).forEach((k) => { S.acct.opening[k] = (S.acct.opening[k] || 0) + O[k]; tot += O[k]; }); S.acct.opening['4111'] = (S.acct.opening['4111'] || 0) - tot; S.hc.assets.forEach((a) => { if (a.buyDate >= S.acct.start) a.inBooks = false; }); }
+    changed = true; console.log('Đã nâng cấp dữ liệu: thêm phân hệ Hành chính, hệ đào tạo dài hạn / ngắn hạn (v0.7.0).');
+  }
   if (changed) store.save(S);
 })();
 
