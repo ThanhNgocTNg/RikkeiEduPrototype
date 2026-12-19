@@ -3,7 +3,7 @@
 > File này là **nguồn sự thật về tiến độ**. Claude (trên bất kỳ máy nào) phải đọc file này trước khi làm việc,
 > và cập nhật nó trong **cùng commit** với mỗi thay đổi code. Quy tắc chi tiết: [CLAUDE.md](../CLAUDE.md).
 
-Phiên bản hiện tại: **v0.5.0**
+Phiên bản hiện tại: **v0.5.1**
 Giai đoạn hiện tại: **Prototype · GĐ0–GĐ2 ở mức bản thử + phần lõi GĐ4 Kế toán (theo kiểu MISA)** – chưa dùng cho dữ liệu thật.
 Cập nhật lần cuối: 2026-12-20
 Bản xem thử mở bằng link (không cần cài): https://claude.ai/artifact/6bZs3uvnX4TGWv5cHuF9h1 (đóng gói bằng `npm run build-demo`).
@@ -69,6 +69,7 @@ Lộ trình lấy theo tài liệu PRD (Mục 2). Mức độ: ✅ xong (mức p
 
 | Phiên bản | Ngày | Giai đoạn | Thay đổi |
 | --- | --- | --- | --- |
+| v0.5.1 | 2026-12-20 | GĐ0–GĐ4 | Menu trái trên máy tính thu gọn thành cột biểu tượng, rê chuột (hoặc dùng phím Tab) vào thì trượt ra hiện chữ, đè lên nội dung chứ không đẩy trang. Điện thoại giữ menu trượt bằng nút ☰. |
 | v0.5.0 | 2026-12-20 | GĐ0–GĐ4 | Làm mới giao diện theo góp ý "hiện đại, dễ nhìn": font Be Vietnam Pro, menu tối có điểm nhấn màu thương hiệu, thẻ số liệu nổi bật, nút có hiệu ứng nhấn/gợn sóng/đang xử lý, hộp thoại và thông báo trượt mượt, trang vào có chuyển động, cuối kỳ đánh dấu "Bước tiếp theo" + thanh tiến độ, đăng nhập bằng một chạm khi demo, menu trượt trên điện thoại; tắt chuyển động khi máy bật giảm chuyển động. |
 | v0.4.0 | 2026-12-20 | GĐ4 | Phân hệ Tài chính – Kế toán theo cách làm của MISA: chứng từ thu/chi tiền mặt, tiền gửi, chuyển tiền nội bộ, mua/bán dịch vụ, nghiệp vụ khác; ghi sổ/bỏ ghi có phân quyền; chứng từ học phí tự sinh; cuối kỳ (phân bổ 3387, hạch toán lương, UNC trả lương, kết chuyển, khóa sổ); sổ quỹ, sổ tiền gửi, công nợ, bảng cân đối TK, KQHĐKD, nhật ký chung, sổ cái; in phiếu thu/chi; hệ thống TK TT99; 7 quyền kế toán mới; bản xem thử chạy trong trình duyệt (`npm run build-demo`). |
 | v0.3.0 | 2026-12-07 | GĐ0–GĐ2 | Chuyển từ file HTML đơn sang web app có server Node.js: đăng nhập mật khẩu, phân quyền kiểm tra ở server, dữ liệu dùng chung lưu `data/db.json`, nhật ký hoạt động, test tự động, tài liệu tiến độ cho Claude. |
