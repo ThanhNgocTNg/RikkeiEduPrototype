@@ -15,7 +15,7 @@ function emp(id){ return byId(S.employees,id)||{name:'?'}; }
 function cls(id){ return byId(S.classes,id)||{}; }
 function prog(id){ return byId(S.programs,id)||{}; }
 function mlabel(m){ return 'Tháng '+m.slice(5)+'/'+m.slice(0,4); }
-function toast(t,bad){ var el=document.getElementById('toast'); el.textContent=t; el.style.background=bad?'#B42318':''; el.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(function(){el.style.display='none';},3200); }
+function toast(t,bad){ var el=document.getElementById('toast'); el.className=bad?'bad':''; el.innerHTML='<span class="ti">'+ic(bad?'alert':'check')+'</span><span>'+esc(t)+'</span>'; void el.offsetWidth; el.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(function(){el.classList.remove('show');},bad?4200:3000); }
 
 /* ---- gọi API ---- */
 function http(method, url, body){
@@ -73,14 +73,14 @@ function renderShell(r){
   var side='<aside class="side"><div class="lg"><img src="'+LOGO+'" alt="Rikkei Education" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'"><span class="fb"><i>R</i>Rikkei Education</span></div><nav class="navs" aria-label="Điều hướng chính">';
   NAV.forEach(function(g){ var items=g[1].filter(function(i){return can(i[3]);}); if(!items.length) return;
     side+='<div><div class="sec">'+g[0]+'</div>'+items.map(function(i){ var c=''; if(i[0]==='thuong'&&can('p3.approve')){ var n=S.bonuses.filter(function(b){return b.status!=='Đã duyệt';}).length; if(n) c='<span class="cnt">'+n+'</span>'; } return '<a href="#/'+i[0]+'" class="'+(i[0]===r?'on':'')+'">'+ic(i[2])+'<span>'+i[1]+'</span>'+c+'</a>';}).join('')+'</div>'; });
-  side+='</nav><div class="foot"><b>v'+esc(META.version||'')+'</b> · '+esc(META.stage||'')+'</div></aside>';
-  var top='<header class="top">'+(can('hv.view')?'<div class="search">'+ic('search')+'<input id="gsearch" placeholder="Tìm học viên theo tên, mã, SĐT… rồi Enter" aria-label="Tìm học viên"></div>':'')+'<div class="sp"></div>'+
+  side+='</nav><div class="foot"><b>Phiên bản '+esc(META.version||'')+'</b><br>'+esc(META.stage||'')+'</div></aside>';
+  var top='<header class="top"><button class="iconbtn menu" data-act="nav" aria-label="Mở menu"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>'+(can('hv.view')?'<div class="search">'+ic('search')+'<input id="gsearch" placeholder="Tìm học viên theo tên, mã, SĐT…" aria-label="Tìm học viên"><kbd>Enter</kbd></div>':'')+'<div class="sp"></div>'+
     '<select data-ui="month" aria-label="Kỳ dữ liệu" style="height:42px;border-radius:12px;border-color:var(--line)">'+monthOpts(UI.month)+'</select>'+
     '<button class="iconbtn" data-act="pop" data-v="bell" aria-label="Việc chờ xử lý">'+ic('bell')+(pend.length?'<span class="dot">'+pend.length+'</span>':'')+'</button>'+
     '<button class="me" data-act="pop" data-v="me">'+av(ME.name)+'<span style="text-align:left"><b>'+esc(ME.name)+'</b><small>'+esc(roleNames(ME))+'</small></span></button>'+
     '<div class="pop" id="pop-bell"><div style="padding:8px 10px"><b>Việc chờ xử lý</b></div>'+(pend.length?pend.map(function(p){return '<a class="it" href="'+p[2]+'">'+ic(p[0])+'<span>'+p[1]+'</span></a>';}).join(''):'<div class="empty">Không có việc nào chờ bạn.</div>')+'</div>'+
     '<div class="pop" id="pop-me"><div class="it" style="pointer-events:none">'+av(ME.name)+'<div><b>'+esc(ME.name)+'</b><div class="small mut">'+esc(ME.email)+'</div><div class="small mut">'+esc(roleNames(ME))+'</div></div></div><a class="it" href="#" data-act="pwForm">'+ic('lock')+'<span>Đổi mật khẩu</span></a><a class="it" href="#" data-act="logout">'+ic('logout')+'<span>Đăng xuất / đổi tài khoản</span></a></div></header>';
-  return '<div class="app">'+side+'<div class="wrap">'+top+'<main id="main"></main></div></div>';
+  return '<div class="app">'+side+'<div class="scrim" data-act="nav"></div><div class="wrap">'+top+'<main id="main"></main></div></div>';
 }
 
 
@@ -283,10 +283,10 @@ P.caidat=function(){
 /* ---- đăng nhập ---- */
 function renderLogin(){
   var demo=META.demo, acc='';
-  if(demo){ acc='<div class="row" style="gap:12px"><span style="flex:1;height:1px;background:var(--line)"></span><span class="small mut">Chế độ demo · mật khẩu mọi tài khoản: <b>'+esc(demo.password)+'</b></span><span style="flex:1;height:1px;background:var(--line)"></span></div><div class="acc">'+
-    demo.accounts.map(function(u){return '<button type="button" data-act="fillLogin" data-email="'+esc(u.email)+'">'+av(u.name)+'<span><b>'+esc(u.name)+'</b><small>'+esc(u.roles.join(', '))+'</small></span></button>';}).join('')+'</div>'; }
+  if(demo){ acc='<div class="row" style="gap:12px"><span style="flex:1;height:1px;background:var(--line)"></span><span class="small mut">Bấm một tài khoản để vào thử · mật khẩu: <b>'+esc(demo.password)+'</b></span><span style="flex:1;height:1px;background:var(--line)"></span></div><div class="acc">'+
+    demo.accounts.map(function(u){return '<button type="button" title="Bấm để đăng nhập bằng tài khoản này" data-act="fillLogin" data-email="'+esc(u.email)+'">'+av(u.name)+'<span><b>'+esc(u.name)+'</b><small>'+esc(u.roles.join(', '))+'</small></span></button>';}).join('')+'</div>'; }
   return '<div class="login"><div class="l"><div class="lgw">'+(LOGO_OK===false?'<b style="color:#0F172A;font-size:20px">Rikkei Education</b>':'<img src="'+LOGO+'" alt="Rikkei Education">')+'</div>'+
-  '<div><h2>Hệ thống quản trị nội bộ</h2><p>Học viên – học phí – công nợ, hoa hồng tư vấn, nhân sự – lương 3P và kế toán (quỹ, ngân hàng, sổ sách, báo cáo) trên một nền dữ liệu chung.</p></div><div style="opacity:.85;font-size:13px">v'+esc(META.version||'')+' · '+esc(META.stage||'')+'</div></div>'+
+  '<div><h2>Hệ thống quản trị nội bộ</h2><p>Học viên, học phí, nhân sự, lương và kế toán trên một nền dữ liệu chung.</p><div class="feats"><span>Học phí & công nợ</span><span>Hoa hồng tư vấn</span><span>Lương 3P</span><span>Kế toán theo chuẩn MISA</span><span>Phân quyền theo vai trò</span></div></div><div style="opacity:.85;font-size:13px">v'+esc(META.version||'')+' · '+esc(META.stage||'')+'</div></div>'+
   '<div class="r"><div class="panel"><div><h1>Đăng nhập</h1><p class="sub">Dùng email công ty và mật khẩu do Quản trị viên cấp.</p></div>'+
   '<form data-login style="display:flex;flex-direction:column;gap:12px"><label class="f">Email<input name="email" type="email" required autocomplete="username"></label><label class="f">Mật khẩu<input name="password" type="password" required autocomplete="current-password"></label><button class="btn p" style="height:46px;justify-content:center">Đăng nhập</button></form>'+acc+'</div></div></div>';
 }
@@ -332,7 +332,8 @@ A.userForm=function(d){ var u=byId(S.users,d.id)||{name:'',email:'',roles:[],emp
 
 A.pwForm=function(d,e){ e.preventDefault(); openModal('<div><h2 style="font-size:20px">Đổi mật khẩu</h2></div><form data-form="changePassword"><div class="fg"><label class="f full">Mật khẩu hiện tại<input name="old" type="password" required autocomplete="current-password"></label><label class="f">Mật khẩu mới (tối thiểu 8 ký tự)<input name="new" type="password" minlength="8" required autocomplete="new-password"></label><label class="f">Nhập lại mật khẩu mới<input name="new2" type="password" minlength="8" required autocomplete="new-password"></label></div>'+mfoot('Đổi mật khẩu')+'</form>'); };
 A.close=closeModal;
-A.fillLogin=function(d){ var f=document.querySelector('form[data-login]'); f.email.value=d.email; f.password.value=(META.demo||{}).password||''; f.password.focus(); };
+A.nav=function(){ var a=document.querySelector('.app'); if(a) a.classList.toggle('nav-open'); };
+A.fillLogin=function(d){ var f=document.querySelector('form[data-login]'); f.email.value=d.email; f.password.value=(META.demo||{}).password||''; if(f.requestSubmit) f.requestSubmit(); else f.password.focus(); };
 A.logout=function(d,e){ e.preventDefault(); http('POST','/api/logout',{}).finally(function(){ ME=null; S=null; render(); }); };
 A.pop=function(d){ var el=document.getElementById('pop-'+d.v), was=el.classList.contains('open'); document.querySelectorAll('.pop').forEach(function(p){p.classList.remove('open');}); if(!was) el.classList.add('open'); };
 A.setSt=function(d,e){ e.preventDefault(); UI.st=d.v; render(); };
@@ -359,6 +360,8 @@ function download(name, text, type){ var a=document.createElement('a'); a.href=U
 
 /* ---- sự kiện ---- */
 document.addEventListener('click',function(e){
+  var bt=e.target.closest('.btn,.flow,.acc button');
+  if(bt){ var rc=bt.getBoundingClientRect(), d=Math.max(rc.width,rc.height), rp=document.createElement('span'); rp.className='rp'; rp.style.cssText='width:'+d+'px;height:'+d+'px;left:'+(e.clientX-rc.left-d/2)+'px;top:'+(e.clientY-rc.top-d/2)+'px'; if(bt.classList.contains('btn')){ bt.appendChild(rp); setTimeout(function(){rp.remove();},600); } }
   var a=e.target.closest('[data-act]'); if(a&&A[a.dataset.act]){ A[a.dataset.act](a.dataset,e); }
   if(!e.target.closest('.pop,[data-act=pop]')) document.querySelectorAll('.pop.open').forEach(function(p){p.classList.remove('open');});
   if(e.target.id==='modal') closeModal(); });
@@ -369,8 +372,8 @@ document.addEventListener('submit',function(e){ var f=e.target; e.preventDefault
       .catch(function(err){ toast(err.message,true); btn.disabled=false; }); return; }
   if(!f.dataset.form) return;
   var o={}; new FormData(f).forEach(function(v,k){o[k]=v;}); f.querySelectorAll('input[type=checkbox][name]').forEach(function(c){o[c.name]=c.checked;});
-  var b=f.querySelector('button.p'); if(b) b.disabled=true;
-  api(f.dataset.form,o).then(function(ok){ if(ok) closeModal(); else if(b) b.disabled=false; }); });
+  var b=f.querySelector('button.p'); if(b){ b.disabled=true; b.classList.add('busy'); }
+  api(f.dataset.form,o).then(function(ok){ if(ok) closeModal(); else if(b){ b.disabled=false; b.classList.remove('busy'); } }); });
 document.addEventListener('change',function(e){ var t=e.target;
   if(t.dataset.ui){ UI[t.dataset.ui]= t.type==='checkbox'?t.checked:t.value; render(); return; }
   if(t.dataset.rk){ api('rankSet',{month:UI.month,empId:t.dataset.id,field:t.dataset.rk,value:t.value}); return; }
@@ -387,7 +390,9 @@ function render(){
   var parts=(location.hash.replace(/^#\/?/,'')||'').split('/'), r=parts[0]||'';
   if(!P[r]) r='';
   if(r==='' && !can('dash.view')){ var fa=firstAllowed(); if(fa){ location.hash='#/'+fa; return; } }
+  var changed=render._r!==location.hash; render._r=location.hash;
   root.innerHTML=renderShell(r==='hv'?'hocvien':r);
+  if(changed) document.getElementById('main').classList.add('enter');
   document.getElementById('main').innerHTML = can(ROUTE_PERM[r]||'dash.view') ? P[r](parts[1]) : deny();
   if(ME.mustChangePassword) document.getElementById('main').insertAdjacentHTML('afterbegin', note('w','Bạn đang dùng mật khẩu do Quản trị viên cấp. <a href="#" data-act="pwForm"><b>Đổi mật khẩu ngay</b></a>.','lock'));
 }

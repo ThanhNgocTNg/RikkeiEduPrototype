@@ -52,7 +52,7 @@ P.taichinh = function () {
   function tile(t, icon, label, hint) { return can('kt.voucher') ? '<button class="flow" data-act="kForm" data-t="' + t + '">' + '<span class="tile">' + ic(icon) + '</span><b>' + label + '</b><small>' + hint + '</small></button>' : ''; }
   var steps = closeSteps(m);
   return pageHead('Tài chính – Kế toán', 'Tổng quan tài chính', 'Số liệu đến hết ' + mlabel(m).toLowerCase() + ' · ' + lockInfo() + '. Học phí và bảng lương tự sinh chứng từ, kế toán không nhập lại.') +
-    '<div class="kpis">' + kpi('Tiền mặt tại quỹ', mil(B['111'].close) + ' <small>triệu ₫</small>', 'cash', 'g', 'TK 111') + kpi('Tiền gửi ngân hàng', mil(B['112'].close) + ' <small>triệu ₫</small>', 'wallet', 'b', 'TK 112 · ' + A_().banks.length + ' tài khoản') +
+    '<div class="kpis k3">' + kpi('Tiền mặt tại quỹ', mil(B['111'].close) + ' <small>triệu ₫</small>', 'cash', 'g', 'TK 111') + kpi('Tiền gửi ngân hàng', mil(B['112'].close) + ' <small>triệu ₫</small>', 'wallet', 'b', 'TK 112 · ' + A_().banks.length + ' tài khoản') +
     kpi('Phải thu khách hàng', mil(B['131'].close) + ' <small>triệu ₫</small>', 'trend', '', 'TK 131 (doanh nghiệp)') + kpi('Phải trả nhà cung cấp', mil(-B['331'].close) + ' <small>triệu ₫</small>', 'alert', 'r', 'TK 331') +
     kpi('Học phí chờ phân bổ', mil(-B['3387'].close) + ' <small>triệu ₫</small>', 'layers', 'y', 'TK 3387 – đã thu, chưa dạy') + kpi('Lãi / lỗ từ đầu năm', '<span class="' + (is.c60 < 0 ? 'red' : 'grn') + '">' + mil(is.c60) + '</span> <small>triệu ₫</small>', 'table', is.c60 < 0 ? 'r' : 'g', 'Trước kết chuyển, tháng 1 → ' + (+m.slice(5))) + '</div>' +
     (can('kt.voucher') ? '<div class="card"><div class="ch"><h2>Bạn muốn làm gì?</h2><span class="small mut">Bấm vào một nghiệp vụ để lập chứng từ</span></div>' +
@@ -123,20 +123,21 @@ function closeSteps(m) {
 P.tonghop = function () {
   if (!S.acct) return noAcct();
   var m = UI.month, end = mEnd(m), locked = isLocked(S, end), steps = closeSteps(m);
+  var cur = steps.findIndex(function (s) { return !s.done && !s.opt; });
   var list = steps.map(function (s, i) {
-    var btn = '';
-    if (s.k === 'lock') { if (can('kt.lock')) btn = locked ? (A_().lockedTo === m ? '<button class="btn s" data-act="kLock" data-v="0">Mở khóa</button>' : '') : '<button class="btn s p" data-act="kLock" data-v="1">' + ic('lock') + 'Khóa sổ</button>'; }
-    else if (s.k === 'post') { btn = s.done ? '' : '<a class="btn s" href="#/taichinh">Xem chứng từ</a>'; }
-    else if (s.run && !locked && can(s.k === 'salarypay' ? 'kt.close' : 'kt.close')) btn = '<button class="btn s' + (s.done ? '' : ' p') + '" data-act="kRun" data-v="' + s.run + '">' + (s.done ? 'Chạy lại' : 'Thực hiện') + '</button>';
+    var btn = '', isCur = i === cur;
+    if (s.k === 'lock') { if (can('kt.lock')) btn = locked ? (A_().lockedTo === m ? '<button class="btn s" data-act="kLock" data-v="0">Mở khóa</button>' : '') : '<button class="btn s' + (isCur ? ' p' : '') + '" data-act="kLock" data-v="1">' + ic('lock') + 'Khóa sổ</button>'; }
+    else if (s.k === 'post') { btn = s.done ? '' : '<a class="btn s' + (isCur ? ' p' : '') + '" href="#/taichinh">Xem chứng từ</a>'; }
+    else if (s.run && !locked && can(s.k === 'salarypay' ? 'kt.close' : 'kt.close')) btn = '<button class="btn s' + (isCur ? ' p' : '') + '" data-act="kRun" data-v="' + s.run + '">' + (s.done ? 'Chạy lại' : 'Thực hiện') + '</button>';
     var sv = s.k !== 'post' && s.k !== 'lock' && sysVoucher(S, s.k, m);
     if (sv) btn = '<button class="btn s g" data-act="kView" data-id="' + sv.id + '">Xem bút toán</button>' + btn;
-    return '<div class="step' + (s.done ? ' done' : '') + '"><span class="num">' + (s.done ? ic('check') : (i + 1)) + '</span><div style="flex:1"><b>' + s.t + (s.opt ? ' <span class="mut small">(không bắt buộc)</span>' : '') + '</b><div class="small mut">' + esc(s.d) + '</div></div><div class="row">' + btn + '</div></div>';
+    return '<div class="step' + (s.done ? ' done' : '') + (isCur ? ' cur' : '') + '"><span class="num">' + (s.done ? ic('check') : (i + 1)) + '</span><div style="flex:1"><b>' + s.t + (s.opt ? ' <span class="mut small">(không bắt buộc)</span>' : '') + '</b><div class="small mut">' + esc(s.d) + '</div></div><div class="row">' + btn + '</div></div>';
   }).join('');
   var sch = revenueSchedule(S, m), al = sysVoucher(S, 'alloc', m);
   var nvk = allVouchers(S).filter(function (v) { return v.type === 'NVK' && v.date >= m + '-01' && v.date <= end; });
   return pageHead('Tài chính – Kế toán', 'Tổng hợp & cuối kỳ · ' + mlabel(m).toLowerCase(), 'Làm lần lượt từ trên xuống. ' + lockInfo() + '.', can('kt.voucher') ? '<button class="btn p" data-act="kForm" data-t="NVK">' + ic('plus') + 'Nghiệp vụ khác</button>' : '') +
     (locked ? note('g', mlabel(m) + ' đã khóa sổ.', 'lock') : '') +
-    '<div class="card"><div class="ch"><h2>Các bước cuối kỳ</h2><span class="small mut">' + steps.filter(function (s) { return s.done; }).length + '/' + steps.length + ' bước xong</span></div><div class="steps">' + list + '</div></div>' +
+    '<div class="card"><div class="ch"><h2>Các bước cuối kỳ</h2><span class="small mut">' + steps.filter(function (s) { return s.done; }).length + '/' + steps.length + ' bước xong</span></div><div class="progress"><i style="width:' + Math.round(steps.filter(function (s) { return s.done; }).length / steps.length * 100) + '%"></i></div><div class="steps">' + list + '</div></div>' +
     '<div class="card flush"><div class="ch"><h2>Doanh thu học phí chờ phân bổ (TK 3387)</h2><span class="small mut">' + (al ? 'Đã phân bổ tháng này' : 'Bản xem trước – chưa phân bổ') + '</span></div><div class="tw"><table><thead><tr><th>Học viên · lớp</th><th>Tiến độ</th><th class="r">Đã thu ròng</th><th class="r">Đã ghi nhận trước</th><th class="r">Ghi nhận tháng này</th><th class="r">Còn chờ phân bổ</th></tr></thead><tbody>' +
     sch.map(function (r) { return '<tr><td>' + who(r.student.name, r.cls.code) + '</td><td class="small">' + esc(r.note) + '<div class="bar" style="margin-top:6px;width:110px"><i style="width:' + Math.round(r.frac * 100) + '%"></i></div></td><td class="r">' + fmt(r.received) + '</td><td class="r">' + fmt(r.prior) + '</td><td class="r ' + (r.amount < 0 ? 'red' : '') + '"><b>' + fmt(r.amount) + '</b></td><td class="r">' + fmt(r.deferred) + '</td></tr>'; }).join('') +
     '<tr class="tot"><td colspan="2">Tổng</td><td class="r">' + fmt(sch.reduce(function (a, r) { return a + r.received; }, 0)) + '</td><td class="r">' + fmt(sch.reduce(function (a, r) { return a + r.prior; }, 0)) + '</td><td class="r">' + fmt(sch.reduce(function (a, r) { return a + r.amount; }, 0)) + '</td><td class="r">' + fmt(sch.reduce(function (a, r) { return a + r.deferred; }, 0)) + '</td></tr></tbody></table></div></div>' +

@@ -3,7 +3,7 @@
 > File này là **nguồn sự thật về tiến độ**. Claude (trên bất kỳ máy nào) phải đọc file này trước khi làm việc,
 > và cập nhật nó trong **cùng commit** với mỗi thay đổi code. Quy tắc chi tiết: [CLAUDE.md](../CLAUDE.md).
 
-Phiên bản hiện tại: **v0.4.0**
+Phiên bản hiện tại: **v0.5.0**
 Giai đoạn hiện tại: **Prototype · GĐ0–GĐ2 ở mức bản thử + phần lõi GĐ4 Kế toán (theo kiểu MISA)** – chưa dùng cho dữ liệu thật.
 Cập nhật lần cuối: 2026-12-20
 Bản xem thử mở bằng link (không cần cài): https://claude.ai/artifact/6bZs3uvnX4TGWv5cHuF9h1 (đóng gói bằng `npm run build-demo`).
@@ -36,6 +36,8 @@ Lộ trình lấy theo tài liệu PRD (Mục 2). Mức độ: ✅ xong (mức p
 - **Kế toán (v0.4.0)**: logic ở `shared/domain.js` (mục TÀI CHÍNH – KẾ TOÁN), thao tác ở `server/actions.js` (`ktVoucherSave`, `ktPost`, `ktDelete`, `ktRun`, `ktLock`, `ktCatalog`), giao diện `public/js/ketoan.js`. Dữ liệu ở `S.acct` (`accounts`, `banks`, `suppliers`, `customers`, `vouchers`, `opening`, `bankOpening`, `lockedTo`, `seq`). Chứng từ học phí suy ra từ `S.receipts` bằng `autoVouchers()` (không lưu trùng). Dữ liệu cũ được tự nâng cấp khi khởi động server.
 - **Bản xem thử**: `scripts/build-demo.js` gói toàn bộ thành `dist/demo.html`, thay máy chủ bằng lớp giả lập `/api/*` trong trình duyệt.
 
+- **Giao diện (v0.5.0)**: toàn bộ ở `public/css/app.css` (biến màu ở `:root`, màu thương hiệu `--brand` đổi ở Cài đặt). Font Be Vietnam Pro (Google Fonts). Lớp tiện ích: `.btn.p/.s/.d/.g`, `.kpi` (thẻ đầu tiên trong `.kpis` tự nổi bật), `.step.cur`, `.flow`; `main.enter` tạo chuyển động khi đổi trang.
+
 ## 3. Giả định đang dùng (cần HCNS / Kế toán xác nhận)
 
 - Mức P1 6-7-8-9-10… hiểu là triệu đồng/tháng (theo sơ đồ 3P áp dụng từ 11/2025).
@@ -67,6 +69,7 @@ Lộ trình lấy theo tài liệu PRD (Mục 2). Mức độ: ✅ xong (mức p
 
 | Phiên bản | Ngày | Giai đoạn | Thay đổi |
 | --- | --- | --- | --- |
+| v0.5.0 | 2026-12-20 | GĐ0–GĐ4 | Làm mới giao diện theo góp ý "hiện đại, dễ nhìn": font Be Vietnam Pro, menu tối có điểm nhấn màu thương hiệu, thẻ số liệu nổi bật, nút có hiệu ứng nhấn/gợn sóng/đang xử lý, hộp thoại và thông báo trượt mượt, trang vào có chuyển động, cuối kỳ đánh dấu "Bước tiếp theo" + thanh tiến độ, đăng nhập bằng một chạm khi demo, menu trượt trên điện thoại; tắt chuyển động khi máy bật giảm chuyển động. |
 | v0.4.0 | 2026-12-20 | GĐ4 | Phân hệ Tài chính – Kế toán theo cách làm của MISA: chứng từ thu/chi tiền mặt, tiền gửi, chuyển tiền nội bộ, mua/bán dịch vụ, nghiệp vụ khác; ghi sổ/bỏ ghi có phân quyền; chứng từ học phí tự sinh; cuối kỳ (phân bổ 3387, hạch toán lương, UNC trả lương, kết chuyển, khóa sổ); sổ quỹ, sổ tiền gửi, công nợ, bảng cân đối TK, KQHĐKD, nhật ký chung, sổ cái; in phiếu thu/chi; hệ thống TK TT99; 7 quyền kế toán mới; bản xem thử chạy trong trình duyệt (`npm run build-demo`). |
 | v0.3.0 | 2026-12-07 | GĐ0–GĐ2 | Chuyển từ file HTML đơn sang web app có server Node.js: đăng nhập mật khẩu, phân quyền kiểm tra ở server, dữ liệu dùng chung lưu `data/db.json`, nhật ký hoạt động, test tự động, tài liệu tiến độ cho Claude. |
 | v0.2.0 | 2026-12-07 | GĐ0–GĐ2 | (Bản HTML đơn) Giao diện mới + logo, tài khoản & vai trò, phạm vi dữ liệu tư vấn viên / trưởng khối, nhật ký. |

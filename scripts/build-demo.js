@@ -82,7 +82,7 @@ const html = `<!DOCTYPE html>
 <title>Rikkei Education – Quản trị nội bộ (bản xem thử)</title>
 <meta name="claude:search" content="Bản xem thử web app quản trị nội bộ cho một công ty đào tạo: học viên, học phí, công nợ, hoa hồng tư vấn, lương 3P và phân hệ kế toán tổ chức giống phần mềm kế toán MISA (quỹ, ngân hàng, mua bán, cuối kỳ, sổ sách, báo cáo). Đăng nhập bằng tài khoản mẫu theo từng vai trò để thử.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 ${rd('public/css/app.css')}
 </style>
