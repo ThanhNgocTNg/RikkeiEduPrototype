@@ -21,6 +21,7 @@ function viewFor(S, me) {
   const hr = p['bl.view'] || p['ns.view'] || p['ph.view'] || p['p3.view'] || p['cc.view'];
   if (!hr) { out.rankings = {}; out.bonuses = []; out.penalties = []; out.policies = []; }
   if (!p['bl.view'] && !p['ns.view']) out.employees = S.employees.map((e) => ({ id: e.id, name: e.name, block: e.block, dept: e.dept, defaultRank: e.defaultRank }));
+  if (!p['kt.view'] && !p['kt.report']) delete out.acct;
   if (!p['sys.audit']) out.audit = [];
   return out;
 }

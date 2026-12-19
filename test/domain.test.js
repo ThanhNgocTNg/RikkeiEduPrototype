@@ -64,3 +64,16 @@ test('phạm vi dữ liệu tư vấn viên', () => {
   assert.ok(visible.every((e) => e.consultants.some((c) => c.empId === 'e2')));
   assert.ok(!D.userPerms(S, mai)['hv.receipt']);
 });
+
+test('kế toán: dữ liệu mẫu cân Nợ = Có, quỹ không âm, phân bổ không vượt số đã thu', () => {
+  const S = D.seed();
+  const B = D.balances(S, '2026-11-01', '2026-11-30');
+  let dr = 0, cr = 0;
+  S.acct.accounts.filter((a) => D.isLeaf(S, a.no)).forEach((a) => { const c = B[a.no].close; if (c > 0) dr += c; else cr -= c; });
+  assert.strictEqual(dr, cr);
+  assert.strictEqual(D.negativeMoney(S), '');
+  D.revenueSchedule(S, '2026-11').forEach((r) => assert.ok(r.target <= r.received, r.student.name));
+  const pv = D.buildPayrollVoucher(S, '2026-10'), pr = D.payroll(S, '2026-10');
+  const net3341 = pv.lines.reduce((a, l) => a + (l.cr === '3341' ? l.amt : 0) - (l.dr === '3341' ? l.amt : 0), 0);
+  assert.strictEqual(net3341, pr.tot.net, 'phải trả NLĐ sau khấu trừ = tổng thực nhận');
+});

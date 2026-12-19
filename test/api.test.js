@@ -72,3 +72,52 @@ test('cơ chế lương: HCNS soạn nháp, chỉ BGĐ kích hoạt', async () =
   assert.strictEqual((await call(bgd, 'polActivate', { polId: 'vTest', from: '2027-01' })).status, 200);
   assert.strictEqual((await call(hc, 'polSet', { polId: 'vTest', block: 'kd', field: 'rank', key: 'L3', value: 1 })).status, 400);
 });
+
+test('kế toán: kế toán viên lập phiếu chi chưa ghi sổ, kế toán trưởng ghi sổ', async () => {
+  const kt = await login('oanh.k@rikkei.edu.vn');
+  let r = await call(kt, 'ktVoucherSave', { type: 'PC', date: '2026-12-02', reason: 'Tạm ứng cho nhân viên', partner: 'nv:e7', l0_acc: '141', l0_amt: 3000000, post: true });
+  assert.strictEqual(r.status, 200);
+  const body = await r.json();
+  const v = body.state.acct.vouchers.find((x) => x.id === body.vid);
+  assert.strictEqual(v.posted, false, 'kế toán viên không có quyền ghi sổ');
+  assert.deepStrictEqual([v.lines[0].dr, v.lines[0].cr], ['141', '1111']);
+  assert.strictEqual((await call(kt, 'ktPost', { id: v.id, post: true })).status, 403);
+  const ktt = await login('long.nv@rikkei.edu.vn');
+  assert.strictEqual((await call(ktt, 'ktPost', { id: v.id, post: true })).status, 200);
+});
+
+test('kế toán: thiếu đối tượng, quỹ âm, kỳ đã khóa đều bị chặn', async () => {
+  const ktt = await login('long.nv@rikkei.edu.vn');
+  assert.strictEqual((await call(ktt, 'ktVoucherSave', { type: 'PC', date: '2026-12-02', reason: 'Trả tiền nhà cung cấp', l0_acc: '331', l0_amt: 1000 })).status, 400);
+  assert.strictEqual((await call(ktt, 'ktVoucherSave', { type: 'PC', date: '2026-12-02', reason: 'Chi khác', l0_acc: '6428', l0_amt: 9e9, post: true })).status, 400);
+  assert.strictEqual((await call(ktt, 'ktVoucherSave', { type: 'PC', date: '2026-08-02', reason: 'Chi khác', l0_acc: '6428', l0_amt: 1000 })).status, 400);
+  const kt = await login('oanh.k@rikkei.edu.vn');
+  assert.strictEqual((await call(kt, 'receipt', { id: 'en7', amount: 1000, date: '2026-09-15' })).status, 400);
+});
+
+test('kế toán: cuối kỳ phân bổ, kết chuyển rồi khóa sổ; sổ luôn cân', async () => {
+  const ktt = await login('long.nv@rikkei.edu.vn');
+  const pending = (await (await fetch(base + '/api/state', { headers: { Cookie: ktt } })).json()).state.acct.vouchers.filter((v) => !v.posted && v.date <= '2026-11-30');
+  for (const v of pending) assert.strictEqual((await call(ktt, 'ktPost', { id: v.id, post: true })).status, 200);
+  assert.strictEqual((await call(ktt, 'ktRun', { kind: 'alloc', month: '2026-11' })).status, 200);
+  assert.strictEqual((await call(ktt, 'ktLock', { month: '2026-11', lock: true })).status, 400, 'chưa kết chuyển thì chưa khóa được');
+  assert.strictEqual((await call(ktt, 'ktRun', { kind: 'close', month: '2026-11' })).status, 200);
+  const r = await call(ktt, 'ktLock', { month: '2026-11', lock: true });
+  assert.strictEqual(r.status, 200);
+  const S = (await r.json()).state;
+  assert.strictEqual(S.acct.lockedTo, '2026-11');
+  const D = require('../shared/domain.js');
+  const B = D.balances(S, '2026-01-01', '2026-11-30');
+  let dr = 0, cr = 0;
+  S.acct.accounts.filter((a) => D.isLeaf(S, a.no)).forEach((a) => { const c = B[a.no].close; if (c > 0) dr += c; else cr -= c; });
+  assert.strictEqual(dr, cr);
+  assert.strictEqual(B['911'].close, 0);
+  const bgd = await login('bgd@rikkei.edu.vn');
+  assert.strictEqual((await call(bgd, 'ktVoucherSave', { type: 'NVK', date: '2026-12-02', l0_dr: '6428', l0_cr: '3388', l0_amt: 1000 })).status, 403);
+});
+
+test('tư vấn viên không nhận dữ liệu kế toán', async () => {
+  const ck = await login('mai.tt@rikkei.edu.vn');
+  const { state } = await (await fetch(base + '/api/state', { headers: { Cookie: ck } })).json();
+  assert.strictEqual(state.acct, undefined);
+});

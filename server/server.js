@@ -28,6 +28,20 @@ if (!S) {
   console.log('Đã tạo dữ liệu mẫu tại ' + store.DB_FILE + ' · mật khẩu demo: ' + DEMO_PASSWORD);
 }
 if (!S.audit) S.audit = [];
+// Nâng cấp dữ liệu cũ (trước v0.4.0): thêm phân hệ kế toán, thời lượng khóa học, quyền kế toán.
+(function migrate() {
+  let changed = false;
+  if (S.roles.admin) { const all = D.allPerms(); if (all.some((k) => !S.roles.admin.perms.includes(k))) { S.roles.admin.perms = all; changed = true; } }
+  if (!S.acct) {
+    const fresh = D.seedAuth({}).roles;
+    ['bgd', 'ktt', 'kt'].forEach((r) => { if (S.roles[r]) fresh[r].perms.filter((k) => k.startsWith('kt.')).forEach((k) => { if (!S.roles[r].perms.includes(k)) S.roles[r].perms.push(k); }); });
+    const months = { p1: 6, p2: 9, p3: 6, p4: 4, p5: 5, p6: 3 };
+    S.programs.forEach((p) => { if (!p.months) p.months = months[p.id] || 6; });
+    D.seedAcct(S); changed = true;
+    console.log('Đã nâng cấp dữ liệu: thêm phân hệ Tài chính – Kế toán (v0.4.0).');
+  }
+  if (changed) store.save(S);
+})();
 
 /* ---------- tiện ích HTTP ---------- */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };

@@ -23,7 +23,9 @@ Chủ dự án làm việc với Claude trên **nhiều máy**, nên mọi bối
 - Mọi thay đổi dữ liệu đi qua `server/actions.js`; action mới **bắt buộc** gọi `c.need('<quyền>')` và kiểm tra dữ liệu đầu vào. Quyền mới thì khai báo trong `PERMS` (`shared/domain.js`) và gán cho vai trò mặc định trong `seedAuth`.
 - Dữ liệu nhạy cảm phải được cắt ở `server/view.js`, không chỉ ẩn trên giao diện.
 - Tiền lưu số nguyên (đồng). Không dùng `eval` cho công thức.
-- Giao diện: thêm trang = thêm `P.<route>` trong `public/js/app.js` + mục trong `NAV` (kèm quyền).
+- Giao diện: thêm trang = thêm `P.<route>` trong `public/js/app.js` (phân hệ kế toán: `public/js/ketoan.js`) + mục trong `NAV` (kèm quyền).
+- Kế toán (GĐ4) bám theo cách làm của **MISA AMIS Kế toán**: mọi nghiệp vụ là chứng từ (PT, PC, NTTK, UNC, CTNB, MDV, BDV, NVK) có dòng hạch toán Nợ/Có; chỉ chứng từ **đã ghi sổ** mới lên sổ; cuối kỳ: ghi sổ đủ → phân bổ doanh thu 3387 → hạch toán lương → kết chuyển lãi lỗ → khóa sổ. Hệ thống tài khoản theo **Thông tư 99/2025/TT-BTC**. Chứng từ học phí được **suy ra** từ phiếu thu (không lưu trùng), chứng từ cuối kỳ do hệ thống sinh và thay thế khi chạy lại.
+- Bản xem thử: `npm run build-demo` → `dist/demo.html` (dùng chính code thật, máy chủ giả lập trong trình duyệt). Bản đang mở bằng link: https://claude.ai/artifact/6bZs3uvnX4TGWv5cHuF9h1 – sau khi đổi giao diện / nghiệp vụ, đóng gói lại và cập nhật bản này.
 - Không commit `data/*.json` (dữ liệu thật).
 
 ## Quy tắc cập nhật tiến độ (BẮT BUỘC mỗi lần đẩy code)

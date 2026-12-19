@@ -12,15 +12,16 @@ var PERMS = [
   ['Học viên & công nợ',[['hv.view','Xem học viên & công nợ'],['hv.all','Xem học viên của mọi tư vấn viên'],['hv.enroll','Ghi danh học viên'],['hv.receipt','Tạo phiếu thu'],['hv.status','Đổi trạng thái học viên'],['hv.refund','Hoàn học phí']]],
   ['Hoa hồng tư vấn',[['hh.view','Xem hoa hồng'],['hh.all','Xem hoa hồng của mọi người'],['hh.approve','Duyệt hoa hồng']]],
   ['Nhân sự & lương',[['ns.view','Xem hồ sơ nhân sự'],['ns.edit','Thêm / sửa hồ sơ nhân sự'],['ph.view','Xem phân hạng tháng'],['ph.edit','Nhập KPI, điều chỉnh hạng'],['ph.lock','Chốt / mở lại phân hạng'],['bl.view','Xem bảng lương'],['bl.export','Xuất bảng lương'],['p3.view','Xem thưởng P3 & phạt'],['p3.create','Tạo đợt P3, ghi phạt'],['p3.approve','Duyệt đợt P3'],['cc.view','Xem cơ chế lương'],['cc.edit','Soạn bản nháp cơ chế lương'],['cc.activate','Duyệt & kích hoạt cơ chế lương']]],
+  ['Tài chính – Kế toán',[['kt.view','Xem chứng từ, sổ quỹ, tiền gửi, công nợ'],['kt.voucher','Lập / sửa chứng từ (chưa ghi sổ)'],['kt.post','Ghi sổ / bỏ ghi chứng từ'],['kt.close','Nghiệp vụ cuối kỳ: phân bổ doanh thu, hạch toán lương, kết chuyển lãi lỗ'],['kt.lock','Khóa / mở khóa sổ kỳ kế toán'],['kt.report','Xem sổ sách & báo cáo tài chính'],['kt.catalog','Sửa danh mục kế toán (tài khoản, ngân hàng, nhà cung cấp, khách hàng)']]],
   ['Hệ thống',[['sys.settings','Sửa tham số hệ thống'],['sys.users','Quản lý tài khoản & phân quyền'],['sys.data','Xuất / nhập / khôi phục dữ liệu'],['sys.audit','Xem nhật ký hoạt động']]]
 ];
 function allPerms(){ var a=[]; PERMS.forEach(function(g){ g[1].forEach(function(p){ a.push(p[0]); }); }); return a; }
 function seedAuth(S){
   S.roles = {
     admin:{name:'Quản trị viên',locked:true,desc:'Toàn quyền, quản lý tài khoản',perms:allPerms()},
-    bgd:{name:'Ban giám đốc',desc:'Xem toàn bộ, duyệt hoa hồng, P3, phân hạng, cơ chế lương',perms:['dash.view','hv.view','hv.all','hh.view','hh.all','hh.approve','ns.view','ph.view','ph.lock','bl.view','bl.export','p3.view','p3.approve','cc.view','cc.activate','sys.audit']},
-    ktt:{name:'Kế toán trưởng',desc:'Học phí, công nợ, hoàn phí, duyệt hoa hồng',perms:['dash.view','hv.view','hv.all','hv.enroll','hv.receipt','hv.status','hv.refund','hh.view','hh.all','hh.approve','bl.view','bl.export','p3.view','cc.view','sys.settings','sys.audit']},
-    kt:{name:'Kế toán viên',desc:'Ghi danh, thu tiền, theo dõi công nợ',perms:['hv.view','hv.all','hv.enroll','hv.receipt','hv.status','hh.view','hh.all']},
+    bgd:{name:'Ban giám đốc',desc:'Xem toàn bộ, duyệt hoa hồng, P3, phân hạng, cơ chế lương',perms:['dash.view','hv.view','hv.all','hh.view','hh.all','hh.approve','ns.view','ph.view','ph.lock','bl.view','bl.export','p3.view','p3.approve','cc.view','cc.activate','sys.audit','kt.view','kt.report']},
+    ktt:{name:'Kế toán trưởng',desc:'Học phí, hoa hồng, ghi sổ, cuối kỳ, khóa sổ kế toán',perms:['dash.view','hv.view','hv.all','hv.enroll','hv.receipt','hv.status','hv.refund','hh.view','hh.all','hh.approve','bl.view','bl.export','p3.view','cc.view','sys.settings','sys.audit','kt.view','kt.voucher','kt.post','kt.close','kt.lock','kt.report','kt.catalog']},
+    kt:{name:'Kế toán viên',desc:'Ghi danh, thu tiền, lập chứng từ thu chi (chưa ghi sổ)',perms:['hv.view','hv.all','hv.enroll','hv.receipt','hv.status','hh.view','hh.all','kt.view','kt.voucher','kt.report']},
     hcns:{name:'Trưởng phòng HCNS',desc:'Nhân sự, phân hạng, bảng lương, soạn cơ chế lương',perms:['dash.view','ns.view','ns.edit','ph.view','ph.edit','ph.lock','bl.view','bl.export','p3.view','p3.create','cc.view','cc.edit','hh.view','hh.all']},
     cb:{name:'Chuyên viên C&B',desc:'Hồ sơ, KPI, bảng lương (không chốt, không duyệt)',perms:['ns.view','ns.edit','ph.view','ph.edit','bl.view','p3.view','p3.create','cc.view']},
     tk:{name:'Trưởng khối',desc:'Nhập KPI và điều chỉnh hạng cho khối mình phụ trách',perms:['ph.view','ph.edit']},
@@ -56,12 +57,12 @@ function seed(){
   var S = {
     settings:{commissionRate:4, bhRate:10.5, selfDeduct:15500000, depDeduct:6200000, today:''},
     programs:[
-      {id:'p1',name:'Java Backend Full-skill',type:'Ngắn hạn',price:50000000},
-      {id:'p2',name:'BrSE IT',type:'Ngắn hạn',price:58000000},
-      {id:'p3',name:'Tiếng Nhật JLPT N2',type:'Ngắn hạn',price:12000000},
-      {id:'p4',name:'Data Analysis',type:'Ngắn hạn',price:40000000},
-      {id:'p5',name:'Cử nhân CNTT (PTIT) – 1 học kỳ',type:'Dài hạn',price:32000000},
-      {id:'p6',name:'AI Builder',type:'Ngắn hạn',price:28000000}],
+      {id:'p1',months:6,name:'Java Backend Full-skill',type:'Ngắn hạn',price:50000000},
+      {id:'p2',months:9,name:'BrSE IT',type:'Ngắn hạn',price:58000000},
+      {id:'p3',months:6,name:'Tiếng Nhật JLPT N2',type:'Ngắn hạn',price:12000000},
+      {id:'p4',months:4,name:'Data Analysis',type:'Ngắn hạn',price:40000000},
+      {id:'p5',months:5,name:'Cử nhân CNTT (PTIT) – 1 học kỳ',type:'Dài hạn',price:32000000},
+      {id:'p6',months:3,name:'AI Builder',type:'Ngắn hạn',price:28000000}],
     classes:[
       {id:'c1',code:'JV2408',programId:'p1',branch:'Hà Nội – Cầu Giấy',start:'2026-08-05'},
       {id:'c2',code:'JV2412',programId:'p1',branch:'Hà Nội – Cầu Giấy',start:'2027-01-05'},
@@ -120,6 +121,7 @@ function seed(){
   S.penalties.push({id:'pn1',empId:'e5',month:'2026-11',amount:200000,reason:'Đi muộn 2 lần'});
   S.settings.brand='#D7192D';
   seedAuth(S);
+  seedAcct(S);
   return S;
 }
 
@@ -197,4 +199,288 @@ function payroll(S, month, policyOverride){
   var tot=rows.reduce(function(a,r){['p1','p2','p3','pen','gross','bh','tax','net'].forEach(function(k){a[k]=(a[k]||0)+r[k];});return a;},{});
   return {policy:pol, rows:rows, tot:tot, rankingLocked:!!(S.rankings[month]&&S.rankings[month].locked), comApproved:approved};
 }
-if(typeof module!=='undefined'&&module.exports){ module.exports={BLOCKS:BLOCKS,STATUSES:STATUSES,PLANS:PLANS,BONUS_TYPES:BONUS_TYPES,PERMS:PERMS,allPerms:allPerms,seed:seed,seedAuth:seedAuth,userPerms:userPerms,visibleEnrollment:visibleEnrollment,addMonths:addMonths,daysBetween:daysBetween,prevMonth:prevMonth,makeInstallments:makeInstallments,netPaid:netPaid,grossPaid:grossPaid,enrollmentState:enrollmentState,commissions:commissions,policyFor:policyFor,lookup:lookup,proposeRank:proposeRank,rankRow:rankRow,pitTax:pitTax,payroll:payroll}; }
+/* ====================== TÀI CHÍNH – KẾ TOÁN (GĐ4) ======================
+   Tổ chức theo phân hệ giống MISA AMIS Kế toán: Quỹ, Ngân hàng, Mua hàng, Bán hàng, Tổng hợp, Báo cáo.
+   Mọi nghiệp vụ là CHỨNG TỪ; chứng từ có dòng HẠCH TOÁN (TK Nợ, TK Có, số tiền); chỉ chứng từ ĐÃ GHI SỔ mới lên sổ sách.
+   Hệ thống tài khoản theo Thông tư 99/2025/TT-BTC (hiệu lực 01/01/2026). */
+var ACCOUNTS = [
+  ['111','Tiền mặt'],['1111','Tiền Việt Nam','111'],
+  ['112','Tiền gửi không kỳ hạn'],['1121','Tiền Việt Nam','112'],
+  ['131','Phải thu của khách hàng'],
+  ['133','Thuế GTGT được khấu trừ'],['1331','Thuế GTGT được khấu trừ của hàng hóa, dịch vụ','133'],
+  ['138','Phải thu khác'],['1381','Tài sản thiếu chờ xử lý','138'],['1388','Phải thu khác','138'],
+  ['141','Tạm ứng'],
+  ['152','Nguyên liệu, vật liệu'],['153','Công cụ, dụng cụ'],['154','Chi phí sản xuất, kinh doanh dở dang'],
+  ['211','Tài sản cố định hữu hình'],['2112','Máy móc, thiết bị','211'],['2114','Thiết bị, dụng cụ quản lý','211'],
+  ['214','Hao mòn tài sản cố định'],['2141','Hao mòn TSCĐ hữu hình','214'],
+  ['242','Chi phí chờ phân bổ'],
+  ['331','Phải trả cho người bán'],
+  ['333','Thuế và các khoản phải nộp Nhà nước'],['3331','Thuế GTGT phải nộp','333'],['3334','Thuế thu nhập doanh nghiệp','333'],['3335','Thuế thu nhập cá nhân','333'],['3339','Phí, lệ phí và các khoản phải nộp khác','333'],
+  ['334','Phải trả người lao động'],['3341','Phải trả công nhân viên','334'],
+  ['338','Phải trả, phải nộp khác'],['3381','Tài sản thừa chờ giải quyết','338'],['3382','Kinh phí công đoàn','338'],['3383','Bảo hiểm xã hội','338'],['3384','Bảo hiểm y tế','338'],['3386','Bảo hiểm thất nghiệp','338'],['3387','Doanh thu chờ phân bổ','338'],['3388','Phải trả, phải nộp khác','338'],
+  ['341','Vay và nợ thuê tài chính'],
+  ['411','Vốn đầu tư của chủ sở hữu'],['4111','Vốn góp của chủ sở hữu','411'],
+  ['421','Lợi nhuận sau thuế chưa phân phối'],['4211','LNST chưa phân phối lũy kế đến cuối năm trước','421'],['4212','LNST chưa phân phối năm nay','421'],
+  ['511','Doanh thu bán hàng và cung cấp dịch vụ'],['5113','Doanh thu cung cấp dịch vụ','511'],['5118','Doanh thu khác','511'],
+  ['515','Doanh thu hoạt động tài chính'],
+  ['521','Các khoản giảm trừ doanh thu'],['5211','Chiết khấu thương mại','521'],['5213','Giảm giá hàng bán','521'],
+  ['632','Giá vốn hàng bán'],['635','Chi phí tài chính'],
+  ['641','Chi phí bán hàng'],['6411','Chi phí nhân viên','641'],['6413','Chi phí dụng cụ, đồ dùng','641'],['6414','Chi phí khấu hao TSCĐ','641'],['6415','Thuế, phí, lệ phí','641'],['6417','Chi phí dịch vụ mua ngoài','641'],['6418','Chi phí bằng tiền khác','641'],
+  ['642','Chi phí quản lý doanh nghiệp'],['6421','Chi phí nhân viên quản lý','642'],['6422','Chi phí vật liệu quản lý','642'],['6423','Chi phí đồ dùng văn phòng','642'],['6424','Chi phí khấu hao TSCĐ','642'],['6425','Thuế, phí và lệ phí','642'],['6427','Chi phí dịch vụ mua ngoài','642'],['6428','Chi phí bằng tiền khác','642'],
+  ['711','Thu nhập khác'],['811','Chi phí khác'],
+  ['821','Chi phí thuế thu nhập doanh nghiệp'],['8211','Chi phí thuế TNDN hiện hành','821'],
+  ['911','Xác định kết quả kinh doanh']
+];
+/* Loại chứng từ (tên theo MISA). money: tài khoản tiền cố định của chứng từ; side: tiền nằm bên Nợ (thu) hay Có (chi). */
+var VTYPES = {
+  PT:{name:'Phiếu thu tiền mặt', short:'Thu tiền mặt', mod:'quy', money:'1111', side:'dr'},
+  PC:{name:'Phiếu chi tiền mặt', short:'Chi tiền mặt', mod:'quy', money:'1111', side:'cr'},
+  NTTK:{name:'Thu tiền gửi', short:'Thu tiền gửi', mod:'nh', money:'1121', side:'dr'},
+  UNC:{name:'Chi tiền gửi (Ủy nhiệm chi)', short:'Ủy nhiệm chi', mod:'nh', money:'1121', side:'cr'},
+  CTNB:{name:'Chuyển tiền nội bộ', short:'Chuyển tiền nội bộ', mod:'nh'},
+  MDV:{name:'Chứng từ mua dịch vụ', short:'Mua dịch vụ', mod:'mb', fixed:'331', side:'cr', vat:'1331'},
+  BDV:{name:'Chứng từ bán dịch vụ', short:'Bán dịch vụ', mod:'mb', fixed:'131', side:'dr', vat:'3331'},
+  NVK:{name:'Chứng từ nghiệp vụ khác', short:'Nghiệp vụ khác', mod:'th'}
+};
+/* Lý do thu / chi: chọn lý do thì tự điền tài khoản đối ứng và loại đối tượng (giống MISA). */
+var REASONS = {
+  PT:[['Thu hoàn ứng','141','nv'],['Rút tiền gửi về nhập quỹ','1121',''],['Thu tiền khách hàng','131','kh'],['Thu khác','711','']],
+  PC:[['Trả tiền nhà cung cấp','331','ncc'],['Tạm ứng cho nhân viên','141','nv'],['Trả lương nhân viên','3341','nv'],['Gửi tiền vào ngân hàng','1121',''],['Chi mua văn phòng phẩm','6423',''],['Chi khác','6428','']],
+  NTTK:[['Thu tiền khách hàng','131','kh'],['Thu lãi tiền gửi','515',''],['Thu hoàn ứng','141','nv'],['Thu khác','711','']],
+  UNC:[['Trả tiền nhà cung cấp','331','ncc'],['Trả lương nhân viên','3341','nv'],['Nộp thuế TNCN','3335',''],['Nộp bảo hiểm xã hội','3383',''],['Phí ngân hàng','6427',''],['Chi khác','6428','']],
+  CTNB:[['Chuyển tiền giữa các tài khoản','','']],
+  MDV:[['Mua dịch vụ (thuê nhà, quảng cáo, dịch vụ khác)','6427','ncc']],
+  BDV:[['Bán dịch vụ đào tạo doanh nghiệp','5113','kh']],
+  NVK:[['Nghiệp vụ khác','','']]
+};
+var PARTNER_KINDS = {nv:'Nhân viên', ncc:'Nhà cung cấp', kh:'Khách hàng', hv:'Học viên'};
+var PARTNER_ACC = {'131':'kh','331':'ncc','141':'nv','334':'nv'}; // tài khoản bắt buộc chọn đối tượng
+var COST_ACC = {kd:'6411', mkt:'6411', dt:'154', tg:'154', bo:'6421'}; // chi phí lương theo khối
+var BH_RATES = {nld:[['3383',8],['3384',1.5],['3386',1]], dn:[['3383',17.5],['3384',3],['3386',1],['3382',2]]};
+var SYS_SOURCES = {hocphi:'Học phí', alloc:'Phân bổ doanh thu', payroll:'Hạch toán lương', salarypay:'Trả lương', close:'Kết chuyển lãi lỗ'};
+
+function monthEnd(m){ var y=+m.slice(0,4), mo=+m.slice(5,7); return m+'-'+String(new Date(Date.UTC(y,mo,0)).getUTCDate()).padStart(2,'0'); }
+function pad5(n){ return String(n).padStart(5,'0'); }
+function acctOf(S, no){ return S.acct ? S.acct.accounts.find(function(a){return a.no===no;}) : null; }
+function isLeaf(S, no){ return !!acctOf(S,no) && !S.acct.accounts.some(function(a){return a.parent===no;}); }
+function accNature(no){ var c=no[0]; if(/^(131|331|333|421|911)/.test(no)) return 'LT'; if(/^214/.test(no)) return 'C'; if(/^521/.test(no)) return 'D'; return (c==='1'||c==='2'||c==='6'||c==='8')?'D':'C'; }
+function partnerReq(no){ for(var k in PARTNER_ACC){ if(no.indexOf(k)===0) return PARTNER_ACC[k]; } return ''; }
+function isLocked(S, date){ return !!(S.acct && S.acct.lockedTo && String(date).slice(0,7) <= S.acct.lockedTo); }
+function partnerName(S, p){
+  if(!p||!p.k) return '';
+  var list = p.k==='nv'?S.employees : p.k==='hv'?S.students : p.k==='ncc'?(S.acct?S.acct.suppliers:[]) : p.k==='kh'?(S.acct?S.acct.customers:[]) : [];
+  var x=list.find(function(o){return o.id===p.id;}); return x?x.name:'?';
+}
+function nextNo(S, type){ S.acct.seq[type]=(S.acct.seq[type]||0)+1; return type+pad5(S.acct.seq[type]); }
+function voucherTotal(v){ return v.lines.reduce(function(a,l){return a+l.amt;},0); }
+
+/* Chứng từ tự sinh từ phiếu thu / chi hoàn học phí (kế toán không nhập lại): Nợ 111/112 – Có 3387 */
+function autoVouchers(S){
+  if(!S.acct) return [];
+  var bank=(S.acct.banks[0]||{}).id||'', out=[];
+  S.receipts.forEach(function(r){
+    if(r.date<S.acct.start) return;
+    var en=S.enrollments.find(function(e){return e.id===r.enrollmentId;}); if(!en) return;
+    var st=S.students.find(function(x){return x.id===en.studentId;})||{name:'?'}, c=S.classes.find(function(x){return x.id===en.classId;})||{};
+    var cash=r.method==='Tiền mặt', refund=r.kind==='hoan', money=cash?'1111':'1121';
+    var type=refund?(cash?'PC':'UNC'):(cash?'PT':'NTTK');
+    var desc=(refund?'Hoàn học phí ':'Thu học phí ')+st.name+' – lớp '+(c.code||'');
+    var l={desc:desc, amt:r.amount, cls:en.classId, en:en.id};
+    if(refund){ l.dr='3387'; l.cr=money; if(!cash) l.crB=bank; } else { l.dr=money; l.cr='3387'; if(!cash) l.drB=bank; }
+    out.push({id:'auto_'+r.id, type:type, no:r.no, date:r.date, reason:refund?'Hoàn học phí':'Thu học phí', p:{k:'hv',id:st.id}, desc:desc, bank:cash?'':bank, lines:[l], posted:true, source:'hocphi', auto:true});
+  });
+  return out;
+}
+function allVouchers(S){
+  if(!S.acct) return [];
+  return S.acct.vouchers.concat(autoVouchers(S)).sort(function(a,b){ return a.date<b.date?-1:a.date>b.date?1:(a.no<b.no?-1:a.no>b.no?1:0); });
+}
+/* Dòng sổ (chỉ chứng từ đã ghi sổ). opt.from/opt.to: ngày; opt.skip(v): bỏ qua chứng từ */
+function postedLines(S, opt){
+  opt=opt||{}; var out=[];
+  allVouchers(S).forEach(function(v){
+    if(!v.posted) return; if(opt.from && v.date<opt.from) return; if(opt.to && v.date>opt.to) return; if(opt.skip && opt.skip(v)) return;
+    v.lines.forEach(function(l,i){ out.push({v:v, l:l, i:i, date:v.date, p:l.p||v.p}); });
+  });
+  return out;
+}
+/* Số dư & phát sinh từng tài khoản chi tiết, cộng dồn lên tài khoản tổng hợp. Số dư: dương = bên Nợ. */
+function balances(S, from, to, skip){
+  var B={};
+  function row(no){ return B[no]||(B[no]={open:0,dr:0,cr:0,close:0}); }
+  Object.keys(S.acct.opening||{}).forEach(function(no){ row(no).open+=S.acct.opening[no]; });
+  postedLines(S,{to:to, skip:skip}).forEach(function(x){
+    var d=row(x.l.dr), c=row(x.l.cr);
+    if(x.date<from){ d.open+=x.l.amt; c.open-=x.l.amt; } else { d.dr+=x.l.amt; c.cr+=x.l.amt; }
+  });
+  Object.keys(B).forEach(function(no){ var b=B[no]; b.close=b.open+b.dr-b.cr; });
+  var R={};
+  S.acct.accounts.forEach(function(a){ var t={open:0,dr:0,cr:0,close:0};
+    Object.keys(B).forEach(function(no){ if(no.indexOf(a.no)===0){ ['open','dr','cr','close'].forEach(function(k){ t[k]+=B[no][k]; }); } });
+    R[a.no]=t; });
+  return R;
+}
+function accBalance(S, no, to){ var b=balances(S, '0000-00-00', to)[no]; return b?b.close:0; }
+/* Sổ quỹ / sổ tiền gửi / sổ chi tiết tài khoản: liệt kê phát sinh kèm số tồn lũy kế */
+function accountBook(S, no, from, to, bank){
+  var open=0, rows=[];
+  Object.keys(S.acct.opening||{}).forEach(function(k){ if(k.indexOf(no)===0 && !bank) open+=S.acct.opening[k]; });
+  if(bank) open+=((S.acct.bankOpening||{})[bank]||0);
+  postedLines(S,{to:to}).forEach(function(x){
+    var l=x.l, isD=l.dr.indexOf(no)===0 && (!bank||l.drB===bank), isC=l.cr.indexOf(no)===0 && (!bank||l.crB===bank);
+    if(!isD && !isC) return;
+    var dr=isD?l.amt:0, cr=isC?l.amt:0;
+    if(x.date<from){ open+=dr-cr; return; }
+    rows.push({v:x.v, date:x.date, desc:l.desc||x.v.desc, counter:isD&&isC?no:(isD?l.cr:l.dr), dr:dr, cr:cr, p:x.p, cls:l.cls});
+  });
+  var bal=open; rows.forEach(function(r){ bal+=r.dr-r.cr; r.bal=bal; });
+  return {open:open, rows:rows, dr:rows.reduce(function(a,r){return a+r.dr;},0), cr:rows.reduce(function(a,r){return a+r.cr;},0), close:bal};
+}
+/* Công nợ theo đối tượng cho một tài khoản (131, 331, 141, 334…) */
+function partnerLedger(S, no, from, to){
+  var M={};
+  postedLines(S,{to:to}).forEach(function(x){
+    var l=x.l, d=l.dr.indexOf(no)===0, c=l.cr.indexOf(no)===0; if(!d&&!c) return;
+    var p=x.p||{k:'',id:''}, key=p.k+':'+p.id, r=M[key]||(M[key]={p:p,open:0,dr:0,cr:0});
+    var amt=(d?l.amt:0)-(c?l.amt:0);
+    if(x.date<from) r.open+=amt; else { if(d) r.dr+=l.amt; if(c) r.cr+=l.amt; }
+  });
+  return Object.keys(M).map(function(k){ var r=M[k]; r.close=r.open+r.dr-r.cr; r.name=partnerName(S,r.p)||'(không có đối tượng)'; return r; })
+    .filter(function(r){ return r.open||r.dr||r.cr; }).sort(function(a,b){ return Math.abs(b.close)-Math.abs(a.close); });
+}
+/* Kiểm tra quỹ / tài khoản ngân hàng bị âm (MISA cảnh báo "xuất quỹ âm") */
+function negativeMoney(S){
+  var checks=[{no:'1111',bank:'',name:'Quỹ tiền mặt'}].concat((S.acct.banks||[]).map(function(b){return {no:'1121',bank:b.id,name:'Tài khoản '+b.name};}));
+  for(var i=0;i<checks.length;i++){
+    var c=checks[i], bk=accountBook(S,c.no,'0000-00-00','9999-12-31',c.bank);
+    for(var j=0;j<bk.rows.length;j++){ if(bk.rows[j].bal<0) return c.name+' bị âm '+Math.abs(bk.rows[j].bal).toLocaleString('vi-VN')+' ₫ tại ngày '+bk.rows[j].date+' (chứng từ '+bk.rows[j].v.no+').'; }
+  }
+  return '';
+}
+
+/* ----- Doanh thu chờ phân bổ (TK 3387): phân bổ theo tiến độ khóa học, không vượt số đã thu ----- */
+function enrollmentClosedDate(en){
+  if(['Thôi học','Hoàn thành'].indexOf(en.status)<0) return null;
+  var d=null; (en.log||[]).forEach(function(l){ if(/Thôi học|Hoàn thành/.test(l.text)) d=l.date; });
+  return d||en.created;
+}
+function allocatedBefore(S, enId, month){
+  var t=0; S.acct.vouchers.forEach(function(v){ if(v.source!=='alloc'||v.period>=month) return; v.lines.forEach(function(l){ if(l.en===enId) t+= l.cr.indexOf('511')===0?l.amt:-l.amt; }); });
+  return t;
+}
+function revenueSchedule(S, month){
+  var end=monthEnd(month), rows=[];
+  S.enrollments.forEach(function(en){
+    var c=S.classes.find(function(x){return x.id===en.classId;}), p=c&&S.programs.find(function(x){return x.id===c.programId;}); if(!c||!p) return;
+    var start=c.start, finish=addMonths(start, p.months||6);
+    var received=S.receipts.filter(function(r){return r.enrollmentId===en.id && r.date<=end;}).reduce(function(a,r){return a+(r.kind==='hoan'?-r.amount:r.amount);},0);
+    var prior=allocatedBefore(S,en.id,month), closed=enrollmentClosedDate(en), target, frac=0, note='';
+    if(en.status==='Bảo lưu'){ target=prior; note='Bảo lưu – tạm dừng phân bổ'; }
+    else if(closed && closed<=end){ target=received; note=en.status+' – ghi nhận hết phần đã thu'; }
+    else { frac = end<start?0:Math.min(1,(daysBetween(start,end)+1)/Math.max(1,daysBetween(start,finish))); target=Math.min(received, Math.round(en.payable*frac)); note='Đã học '+Math.round(frac*100)+'% khóa'; }
+    var st=S.students.find(function(x){return x.id===en.studentId;})||{};
+    rows.push({en:en, student:st, cls:c, received:received, prior:prior, target:target, amount:target-prior, deferred:received-target, frac:frac, note:note});
+  });
+  return rows;
+}
+function buildAllocation(S, month){
+  var rows=revenueSchedule(S,month), lines=[];
+  rows.forEach(function(r){ if(!r.amount) return;
+    var base={amt:Math.abs(r.amount), cls:r.cls.id, en:r.en.id, p:{k:'hv',id:r.student.id}};
+    if(r.amount>0) lines.push(Object.assign(base,{dr:'3387',cr:'5113',desc:'Phân bổ học phí '+r.student.name+' – lớp '+r.cls.code}));
+    else lines.push(Object.assign(base,{dr:'5113',cr:'3387',desc:'Điều chỉnh giảm doanh thu (hoàn phí) '+r.student.name}));
+  });
+  return {id:'sys_alloc_'+month, type:'NVK', no:'PBDT'+month.replace('-',''), date:monthEnd(month), period:month, reason:'Phân bổ doanh thu chờ phân bổ', desc:'Phân bổ doanh thu học phí '+month.slice(5)+'/'+month.slice(0,4)+' (TK 3387 → 5113)', p:null, lines:lines, posted:true, source:'alloc'};
+}
+/* ----- Hạch toán lương từ bảng lương đã chốt (Mục 6.13 PRD) ----- */
+function buildPayrollVoucher(S, month){
+  var pr=payroll(S,month), lines=[];
+  pr.rows.forEach(function(r){
+    var e=r.emp, cost=COST_ACC[e.block]||'6421', p={k:'nv',id:e.id};
+    if(r.gross>0) lines.push({dr:cost, cr:'3341', amt:r.gross, p:p, desc:'Lương '+month.slice(5)+'/'+month.slice(0,4)+' – '+e.name});
+    var acc=0; BH_RATES.nld.forEach(function(b,i){ var a = i===BH_RATES.nld.length-1 ? r.bh-acc : Math.round(r.p1*b[1]/100); acc+=a; if(a>0) lines.push({dr:'3341', cr:b[0], amt:a, p:p, desc:'Khấu trừ BH ('+b[0]+') – '+e.name}); });
+    if(r.tax>0) lines.push({dr:'3341', cr:'3335', amt:r.tax, p:p, desc:'Khấu trừ thuế TNCN – '+e.name});
+    BH_RATES.dn.forEach(function(b){ var a=Math.round(r.p1*b[1]/100); if(a>0) lines.push({dr:cost, cr:b[0], amt:a, p:p, desc:'BH doanh nghiệp đóng ('+b[0]+') – '+e.name}); });
+  });
+  return {id:'sys_payroll_'+month, type:'NVK', no:'HTL'+month.replace('-',''), date:monthEnd(month), period:month, reason:'Hạch toán chi phí lương', desc:'Hạch toán lương, bảo hiểm, thuế TNCN tháng '+month.slice(5)+'/'+month.slice(0,4), p:null, lines:lines, posted:true, source:'payroll'};
+}
+function buildSalaryPayment(S, month, bank, date){
+  var pr=payroll(S,month), lines=[];
+  pr.rows.forEach(function(r){ if(r.net>0) lines.push({dr:'3341', cr:'1121', crB:bank, amt:r.net, p:{k:'nv',id:r.emp.id}, desc:'Trả lương '+month.slice(5)+'/'+month.slice(0,4)+' – '+r.emp.name}); });
+  return {id:'sys_salarypay_'+month, type:'UNC', no:'', date:date, period:month, reason:'Trả lương nhân viên', desc:'Trả lương tháng '+month.slice(5)+'/'+month.slice(0,4)+' qua ngân hàng', p:null, bank:bank, lines:lines, posted:false, source:'salarypay'};
+}
+/* ----- Kết chuyển lãi lỗ cuối kỳ: 154→632; doanh thu, chi phí → 911; 911 → 4212 ----- */
+var INCOME_ACC=['511','515','711'], EXPENSE_ACC=['521','632','635','641','642','811','821'];
+function periodActivity(S, month){
+  var from=month+'-01', to=monthEnd(month), A={};
+  postedLines(S,{from:from,to:to,skip:function(v){return v.source==='close';}}).forEach(function(x){ A[x.l.dr]=(A[x.l.dr]||0)+x.l.amt; A[x.l.cr]=(A[x.l.cr]||0)-x.l.amt; });
+  return A; // dương = phát sinh Nợ ròng
+}
+function buildClosing(S, month){
+  var A=periodActivity(S,month), lines=[], to=monthEnd(month);
+  var b154=balances(S,'0000-00-00',to,function(v){return v.source==='close' && v.period===month;})['154'].close;
+  if(b154>0){ lines.push({dr:'632',cr:'154',amt:b154,desc:'Kết chuyển chi phí dở dang sang giá vốn'}); A['632']=(A['632']||0)+b154; }
+  var inc=0, exp=0;
+  Object.keys(A).sort().forEach(function(no){
+    var v=A[no]; if(!v) return;
+    if(INCOME_ACC.some(function(p){return no.indexOf(p)===0;})){ inc+=-v; lines.push(v<0?{dr:no,cr:'911',amt:-v,desc:'Kết chuyển '+no}:{dr:'911',cr:no,amt:v,desc:'Kết chuyển '+no}); }
+    else if(EXPENSE_ACC.some(function(p){return no.indexOf(p)===0;})){ exp+=v; lines.push(v>0?{dr:'911',cr:no,amt:v,desc:'Kết chuyển '+no}:{dr:no,cr:'911',amt:-v,desc:'Kết chuyển '+no}); }
+  });
+  var pl=inc-exp;
+  if(pl>0) lines.push({dr:'911',cr:'4212',amt:pl,desc:'Kết chuyển lãi'}); else if(pl<0) lines.push({dr:'4212',cr:'911',amt:-pl,desc:'Kết chuyển lỗ'});
+  return {id:'sys_close_'+month, type:'NVK', no:'KCLL'+month.replace('-',''), date:to, period:month, reason:'Kết chuyển lãi lỗ', desc:'Kết chuyển lãi lỗ tháng '+month.slice(5)+'/'+month.slice(0,4), p:null, lines:lines, posted:true, source:'close', profit:pl};
+}
+function putSystemVoucher(S, v){ S.acct.vouchers=S.acct.vouchers.filter(function(x){return x.id!==v.id;}); if(v.lines.length) S.acct.vouchers.push(v); return v; }
+function sysVoucher(S, source, month){ return S.acct.vouchers.find(function(v){return v.source===source && v.period===month;})||null; }
+
+/* ----- Báo cáo kết quả hoạt động kinh doanh (mẫu B02 rút gọn) ----- */
+function incomeStatement(S, from, to){
+  var A={}, f=from+'-01', t=monthEnd(to);
+  postedLines(S,{from:f,to:t,skip:function(v){return v.source==='close';}}).forEach(function(x){ A[x.l.dr]=(A[x.l.dr]||0)+x.l.amt; A[x.l.cr]=(A[x.l.cr]||0)-x.l.amt; });
+  function sum(p){ var s=0; Object.keys(A).forEach(function(no){ if(no.indexOf(p)===0) s+=A[no]; }); return s; }
+  var r={}; r.c01=-sum('511'); r.c02=sum('521'); r.c10=r.c01-r.c02; r.c11=sum('632')+sum('154'); r.c20=r.c10-r.c11;
+  r.c21=-sum('515'); r.c22=sum('635'); r.c25=sum('641'); r.c26=sum('642'); r.c30=r.c20+r.c21-r.c22-r.c25-r.c26;
+  r.c31=-sum('711'); r.c32=sum('811'); r.c40=r.c31-r.c32; r.c50=r.c30+r.c40; r.c51=sum('8211'); r.c60=r.c50-r.c51;
+  Object.keys(r).forEach(function(k){ r[k]=r[k]+0; });
+  return r;
+}
+
+/* ----- Dữ liệu mẫu kế toán ----- */
+function seedAcct(S){
+  S.acct = {
+    start:'2026-01-01', lockedTo:'', seq:{},
+    accounts: ACCOUNTS.map(function(a){ return {no:a[0], name:a[1], parent:a[2]||''}; }),
+    banks:[{id:'vcb',name:'Vietcombank – CN Thành Công',no:'0451000123456'},{id:'tcb',name:'Techcombank – CN Cầu Giấy',no:'19036688990011'}],
+    bankOpening:{vcb:900000000, tcb:300000000},
+    opening:{'1111':50000000,'1121':1200000000,'4111':-1000000000,'4211':-250000000},
+    suppliers:[{id:'ncc1',name:'Công ty CP Đầu tư Tòa nhà Đông Đô',tax:'0101234567',note:'Thuê văn phòng, phòng học'},{id:'ncc2',name:'Công ty TNHH Quảng cáo Trực tuyến Sao Việt',tax:'0108765432',note:'Quảng cáo tuyển sinh'},{id:'ncc3',name:'Công ty TNHH Văn phòng phẩm Hồng Phát',tax:'0105556667',note:'Văn phòng phẩm'}],
+    customers:[{id:'kh1',name:'Công ty CP Công nghệ Ánh Dương',tax:'0109998887',note:'Đào tạo doanh nghiệp (B2B)'}],
+    vouchers:[]
+  };
+  var V=S.acct.vouchers;
+  function add(v){ v.id='v'+(V.length+1); v.no=nextNo(S,v.type); v.by='Dữ liệu mẫu'; V.push(v); return v; }
+  for(var m='2026-01'; m<='2026-11'; m=addMonths(m+'-01',1).slice(0,7)){
+    var t=m.slice(5)+'/'+m.slice(0,4);
+    add({type:'MDV',date:m+'-01',reason:'Mua dịch vụ (thuê nhà, quảng cáo, dịch vụ khác)',p:{k:'ncc',id:'ncc1'},desc:'Tiền thuê văn phòng & phòng học tháng '+t,posted:true,lines:[{dr:'6427',cr:'331',amt:18000000,desc:'Thuê mặt bằng tháng '+t},{dr:'1331',cr:'331',amt:1800000,desc:'Thuế GTGT 10%'}]});
+    add({type:'MDV',date:m+'-05',reason:'Mua dịch vụ (thuê nhà, quảng cáo, dịch vụ khác)',p:{k:'ncc',id:'ncc2'},desc:'Quảng cáo tuyển sinh tháng '+t,posted:true,lines:[{dr:'6417',cr:'331',amt:8000000,desc:'Quảng cáo trực tuyến tháng '+t},{dr:'1331',cr:'331',amt:800000,desc:'Thuế GTGT 10%'}]});
+    if(m<'2026-11'){
+      add({type:'UNC',date:m+'-10',reason:'Trả tiền nhà cung cấp',p:{k:'ncc',id:'ncc1'},bank:'vcb',desc:'Trả tiền thuê tháng '+t,posted:true,lines:[{dr:'331',cr:'1121',crB:'vcb',amt:19800000,desc:'Trả tiền thuê tháng '+t}]});
+      add({type:'UNC',date:m+'-15',reason:'Trả tiền nhà cung cấp',p:{k:'ncc',id:'ncc2'},bank:'tcb',desc:'Trả tiền quảng cáo tháng '+t,posted:true,lines:[{dr:'331',cr:'1121',crB:'tcb',amt:8800000,desc:'Trả tiền quảng cáo tháng '+t}]});
+    }
+  }
+  add({type:'BDV',date:'2026-10-20',reason:'Bán dịch vụ đào tạo doanh nghiệp',p:{k:'kh',id:'kh1'},desc:'Đào tạo Java cho nhân viên Ánh Dương (HĐ 12/2026)',posted:true,lines:[{dr:'131',cr:'5113',amt:120000000,desc:'Khóa Java doanh nghiệp – 20 học viên'}]});
+  add({type:'NTTK',date:'2026-11-10',reason:'Thu tiền khách hàng',p:{k:'kh',id:'kh1'},bank:'vcb',desc:'Ánh Dương thanh toán đợt 1',posted:true,lines:[{dr:'1121',drB:'vcb',cr:'131',amt:60000000,desc:'Thu đợt 1 hợp đồng đào tạo'}]});
+  add({type:'NTTK',date:'2026-10-31',reason:'Thu lãi tiền gửi',p:null,bank:'vcb',desc:'Lãi tiền gửi tháng 10',posted:true,lines:[{dr:'1121',drB:'vcb',cr:'515',amt:1250000,desc:'Lãi tiền gửi không kỳ hạn'}]});
+  add({type:'PT',date:'2026-09-02',reason:'Rút tiền gửi về nhập quỹ',p:null,bank:'vcb',desc:'Rút tiền về quỹ chi tiêu',posted:true,lines:[{dr:'1111',cr:'1121',crB:'vcb',amt:30000000,desc:'Rút tiền gửi về nhập quỹ'}]});
+  add({type:'PC',date:'2026-11-12',reason:'Chi mua văn phòng phẩm',p:{k:'ncc',id:'ncc3'},desc:'Mua giấy, bút, mực in',posted:true,lines:[{dr:'6423',cr:'1111',amt:3850000,desc:'Văn phòng phẩm tháng 11'}]});
+  add({type:'PC',date:'2026-11-18',reason:'Tạm ứng cho nhân viên',p:{k:'nv',id:'e6'},desc:'Tạm ứng đi khảo sát đối tác tại Đà Nẵng',posted:true,lines:[{dr:'141',cr:'1111',amt:10000000,desc:'Tạm ứng công tác'}]});
+  add({type:'PC',date:'2026-11-25',reason:'Chi khác',p:null,desc:'Chi tiếp khách đối tác trường',posted:false,lines:[{dr:'6428',cr:'1111',amt:2400000,desc:'Tiếp khách'}]});
+  for(var a='2026-04'; a<='2026-10'; a=addMonths(a+'-01',1).slice(0,7)) putSystemVoucher(S, buildAllocation(S,a));
+  putSystemVoucher(S, buildPayrollVoucher(S,'2026-10'));
+  var pay=buildSalaryPayment(S,'2026-10','vcb','2026-11-05'); pay.no=nextNo(S,'UNC'); pay.posted=true; pay.by='Dữ liệu mẫu'; putSystemVoucher(S,pay);
+  for(var c='2026-01'; c<='2026-10'; c=addMonths(c+'-01',1).slice(0,7)) putSystemVoucher(S, buildClosing(S,c));
+  S.acct.lockedTo='2026-09';
+  return S;
+}
+
+if(typeof module!=='undefined'&&module.exports){ module.exports={BLOCKS:BLOCKS,STATUSES:STATUSES,PLANS:PLANS,BONUS_TYPES:BONUS_TYPES,PERMS:PERMS,allPerms:allPerms,seed:seed,seedAuth:seedAuth,userPerms:userPerms,visibleEnrollment:visibleEnrollment,addMonths:addMonths,daysBetween:daysBetween,prevMonth:prevMonth,makeInstallments:makeInstallments,netPaid:netPaid,grossPaid:grossPaid,enrollmentState:enrollmentState,commissions:commissions,policyFor:policyFor,lookup:lookup,proposeRank:proposeRank,rankRow:rankRow,pitTax:pitTax,payroll:payroll,ACCOUNTS:ACCOUNTS,VTYPES:VTYPES,REASONS:REASONS,PARTNER_KINDS:PARTNER_KINDS,COST_ACC:COST_ACC,BH_RATES:BH_RATES,SYS_SOURCES:SYS_SOURCES,monthEnd:monthEnd,acctOf:acctOf,isLeaf:isLeaf,accNature:accNature,partnerReq:partnerReq,isLocked:isLocked,partnerName:partnerName,nextNo:nextNo,voucherTotal:voucherTotal,autoVouchers:autoVouchers,allVouchers:allVouchers,postedLines:postedLines,balances:balances,accBalance:accBalance,accountBook:accountBook,partnerLedger:partnerLedger,negativeMoney:negativeMoney,revenueSchedule:revenueSchedule,buildAllocation:buildAllocation,buildPayrollVoucher:buildPayrollVoucher,buildSalaryPayment:buildSalaryPayment,buildClosing:buildClosing,putSystemVoucher:putSystemVoucher,sysVoucher:sysVoucher,incomeStatement:incomeStatement,seedAcct:seedAcct,periodActivity:periodActivity}; }

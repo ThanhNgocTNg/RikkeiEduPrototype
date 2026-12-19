@@ -70,6 +70,7 @@ A.receipt = (c, f) => {
   const en = enrollmentOf(c, f.id), amt = int(f.amount);
   if (!(amt > 0)) throw bad('Số tiền không hợp lệ.');
   const date = DATE.test(f.date) ? f.date : today(c.S), method = str(f.method, 40) || 'Chuyển khoản';
+  if (D.isLocked(c.S, date)) throw bad('Kỳ kế toán ' + date.slice(0, 7) + ' đã khóa sổ, không lập phiếu thu vào kỳ này được.');
   c.S.receipts.push({ id: uid('r'), no: 'PT-' + String(c.S.receipts.length + 1).padStart(4, '0'), enrollmentId: en.id, date, amount: amt, method, kind: 'thu' });
   en.log.push({ date, by: c.me.name, text: 'Thu ' + fmt(amt) + ' ₫ (' + method + ')' });
   c.audit('Thu ' + fmt(amt) + ' ₫ của ' + studentName(c.S, en));
@@ -81,6 +82,7 @@ A.refund = (c, f) => {
   if (!(amt > 0) || amt > st.net) throw bad('Số tiền hoàn phải từ 1 đến ' + fmt(st.net) + '.');
   const reason = str(f.reason); if (!reason) throw bad('Nhập lý do hoàn phí.');
   const date = DATE.test(f.date) ? f.date : today(c.S);
+  if (D.isLocked(c.S, date)) throw bad('Kỳ kế toán ' + date.slice(0, 7) + ' đã khóa sổ, không hoàn phí vào kỳ này được.');
   c.S.receipts.push({ id: uid('r'), no: 'PC-' + String(c.S.receipts.length + 1).padStart(4, '0'), enrollmentId: en.id, date, amount: amt, method: 'Chuyển khoản', kind: 'hoan' });
   en.log.push({ date, by: c.me.name, text: 'Hoàn ' + fmt(amt) + ' ₫ · ' + reason });
   if (f.quit) { en.status = 'Thôi học'; en.log.push({ date, by: c.me.name, text: 'Chuyển trạng thái: Thôi học' }); }
@@ -202,6 +204,144 @@ A.polActivate = (c, f) => {
   return { msg: 'Đã kích hoạt ' + p.id + ' từ kỳ ' + f.from };
 };
 A.polDel = (c, f) => { c.need('cc.edit'); draftOf(c, f.polId); c.S.policies = c.S.policies.filter((p) => p.id !== f.polId); c.audit('Xóa bản nháp ' + f.polId); return { msg: 'Đã xóa bản nháp' }; };
+
+/* ---------- Tài chính – Kế toán (theo cách làm của MISA: lập chứng từ → ghi sổ → cuối kỳ → khóa sổ) ---------- */
+function openPeriod(c, date) {
+  if (date < c.S.acct.start) throw bad('Ngày hạch toán trước ngày bắt đầu sử dụng phần mềm (' + c.S.acct.start + ').');
+  if (D.isLocked(c.S, date)) throw bad('Kỳ ' + date.slice(0, 7) + ' đã khóa sổ. Kế toán trưởng cần mở khóa trước khi sửa.');
+}
+function parsePartner(S, v) {
+  const m = /^(nv|ncc|kh|hv):(.+)$/.exec(String(v || '')); if (!m) return null;
+  const p = { k: m[1], id: m[2] }; if (D.partnerName(S, p) === '?') throw bad('Đối tượng không tồn tại.');
+  return p;
+}
+function leafAcc(S, no, label) { if (!D.isLeaf(S, String(no || ''))) throw bad((label || 'Tài khoản') + ' "' + (no || '') + '" không hợp lệ (phải là tài khoản chi tiết).'); return String(no); }
+function bankOf(S, id) { if (!S.acct.banks.some((b) => b.id === id)) throw bad('Chọn tài khoản ngân hàng.'); return id; }
+function checkMoney(S) { const m = D.negativeMoney(S); if (m) throw bad(m + ' Không thể ghi sổ.'); }
+
+A.ktVoucherSave = (c, f) => {
+  c.need('kt.voucher'); const S = c.S, T = D.VTYPES[f.type];
+  if (!T) throw bad('Loại chứng từ không hợp lệ.');
+  const date = DATE.test(f.date) ? f.date : today(S); openPeriod(c, date);
+  let old = null;
+  if (f.id) { old = byId(S.acct.vouchers, f.id); if (!old || old.source) throw bad('Không sửa được chứng từ này.'); if (old.posted) throw bad('Chứng từ đã ghi sổ. Bỏ ghi trước khi sửa.'); openPeriod(c, old.date); }
+  const p = parsePartner(S, f.partner);
+  const bank = (T.money === '1121' || f.type === 'CTNB') ? bankOf(S, f.bank) : (S.acct.banks.some((b) => b.id === f.bank) ? f.bank : '');
+  const desc = str(f.desc, 300), reason = str(f.reason, 120) || D.REASONS[f.type][0][0];
+  const lines = [];
+  if (f.type === 'CTNB') {
+    const to = bankOf(S, f.bank2); if (to === bank) throw bad('Tài khoản chuyển đi và nhận phải khác nhau.');
+    const amt = int(f.l0_amt); if (!(amt > 0)) throw bad('Số tiền không hợp lệ.');
+    lines.push({ desc: desc || 'Chuyển tiền nội bộ', dr: '1121', drB: to, cr: '1121', crB: bank, amt });
+  } else {
+    for (let i = 0; i < 30; i++) {
+      const raw = f['l' + i + '_amt']; if (raw === undefined || raw === '' || raw === null) continue;
+      const amt = int(raw); if (!(amt > 0)) throw bad('Dòng ' + (i + 1) + ': số tiền phải lớn hơn 0.');
+      const ld = str(f['l' + i + '_desc'], 200) || desc || reason;
+      const cls = byId(S.classes, f['l' + i + '_cls']) ? f['l' + i + '_cls'] : '';
+      let l;
+      if (f.type === 'NVK') {
+        l = { dr: leafAcc(S, f['l' + i + '_dr'], 'TK Nợ'), cr: leafAcc(S, f['l' + i + '_cr'], 'TK Có'), amt, desc: ld };
+        if (/^11[12]/.test(l.dr) || /^11[12]/.test(l.cr)) throw bad('Nghiệp vụ có tiền mặt / tiền gửi hãy lập ở phân hệ Quỹ hoặc Ngân hàng.');
+      } else {
+        const acc = leafAcc(S, f['l' + i + '_acc'], 'Tài khoản dòng ' + (i + 1));
+        const fixed = T.money || T.fixed;
+        if (acc === fixed) throw bad('Dòng ' + (i + 1) + ': tài khoản đối ứng trùng tài khoản của chứng từ.');
+        if (T.fixed && /^11[12]/.test(acc)) throw bad('Dòng ' + (i + 1) + ': không dùng tài khoản tiền ở chứng từ mua / bán.');
+        l = T.side === 'dr' ? { dr: fixed, cr: acc, amt, desc: ld } : { dr: acc, cr: fixed, amt, desc: ld };
+        if (T.money === '1121') l[T.side === 'dr' ? 'drB' : 'crB'] = bank;
+        if (acc === '1121') { if (!bank) throw bad('Chọn tài khoản ngân hàng.'); l[T.side === 'dr' ? 'crB' : 'drB'] = bank; }
+        if (T.vat) { const vr = Number(f['l' + i + '_vat']) || 0; if (vr < 0 || vr > 20) throw bad('Thuế suất GTGT không hợp lệ.');
+          if (vr > 0) { lines.push(cls ? Object.assign(l, { cls }) : l); const va = Math.round(amt * vr / 100); l = T.side === 'dr' ? { dr: fixed, cr: T.vat, amt: va, desc: 'Thuế GTGT ' + vr + '%' } : { dr: T.vat, cr: fixed, amt: va, desc: 'Thuế GTGT ' + vr + '%' }; } }
+      }
+      if (cls) l.cls = cls;
+      lines.push(l);
+    }
+  }
+  if (!lines.length) throw bad('Nhập ít nhất một dòng hạch toán.');
+  const need = lines.map((l) => D.partnerReq(l.dr) || D.partnerReq(l.cr)).find(Boolean);
+  if (need && !p) throw bad('Chứng từ có tài khoản công nợ / tạm ứng / lương: hãy chọn đối tượng (' + D.PARTNER_KINDS[need] + ').');
+  const v = old || { id: uid('v'), type: f.type, no: D.nextNo(S, f.type), by: c.me.name, created: today(S) };
+  Object.assign(v, { date, reason, p, desc: desc || reason, bank, lines, posted: !!f.post && !!c.perms['kt.post'] });
+  if (!old) S.acct.vouchers.push(v);
+  if (v.posted) checkMoney(S);
+  c.audit((old ? 'Sửa' : 'Lập') + ' ' + T.name.toLowerCase() + ' ' + v.no + ' · ' + fmt(D.voucherTotal(v)) + ' ₫' + (v.posted ? ' · ghi sổ' : ''));
+  return { msg: (old ? 'Đã sửa ' : 'Đã lập ') + v.no + (v.posted ? ' và ghi sổ' : ' (chưa ghi sổ)'), vid: v.id };
+};
+A.ktPost = (c, f) => {
+  c.need('kt.post'); const v = byId(c.S.acct.vouchers, f.id);
+  if (!v) throw bad('Không tìm thấy chứng từ (chứng từ học phí tự sinh luôn được ghi sổ).');
+  openPeriod(c, v.date);
+  if (!v.no) v.no = D.nextNo(c.S, v.type);
+  v.posted = !!f.post; if (v.posted) checkMoney(c.S);
+  c.audit((v.posted ? 'Ghi sổ ' : 'Bỏ ghi ') + v.no);
+  return { msg: (v.posted ? 'Đã ghi sổ ' : 'Đã bỏ ghi ') + v.no };
+};
+A.ktDelete = (c, f) => {
+  const v = byId(c.S.acct.vouchers, f.id); if (!v) throw bad('Không tìm thấy chứng từ.');
+  c.need(v.source && v.source !== 'salarypay' ? 'kt.close' : 'kt.voucher');
+  openPeriod(c, v.date);
+  if (v.posted && !(v.source && v.source !== 'salarypay')) throw bad('Chứng từ đã ghi sổ. Bỏ ghi trước khi xóa.');
+  c.S.acct.vouchers = c.S.acct.vouchers.filter((x) => x.id !== v.id);
+  c.audit('Xóa chứng từ ' + (v.no || v.desc)); return { msg: 'Đã xóa chứng từ' };
+};
+A.ktRun = (c, f) => {
+  c.need('kt.close'); const S = c.S, m = f.month; if (!MONTH.test(m)) throw bad('Kỳ không hợp lệ.');
+  openPeriod(c, D.monthEnd(m));
+  let v;
+  if (f.kind === 'alloc') {
+    if (S.acct.vouchers.some((x) => x.source === 'alloc' && x.period > m)) throw bad('Đã phân bổ tháng sau. Xóa phân bổ các tháng sau trước khi chạy lại tháng này.');
+    v = D.putSystemVoucher(S, D.buildAllocation(S, m));
+  } else if (f.kind === 'payroll') {
+    if (!(S.rankings[m] && S.rankings[m].locked)) throw bad('Phân hạng ' + m + ' chưa chốt nên bảng lương chưa khóa. HCNS chốt phân hạng trước.');
+    v = D.putSystemVoucher(S, D.buildPayrollVoucher(S, m));
+  } else if (f.kind === 'close') {
+    v = D.putSystemVoucher(S, D.buildClosing(S, m));
+  } else if (f.kind === 'salarypay') {
+    if (!D.sysVoucher(S, 'payroll', m)) throw bad('Chưa hạch toán lương tháng ' + m + '.');
+    const old = D.sysVoucher(S, 'salarypay', m); if (old && old.posted) throw bad('Ủy nhiệm chi trả lương tháng này đã ghi sổ.');
+    const date = DATE.test(f.date) ? f.date : today(S); openPeriod(c, date);
+    v = D.buildSalaryPayment(S, m, bankOf(S, f.bank || S.acct.banks[0].id), date); v.no = old ? old.no : D.nextNo(S, 'UNC'); v.by = c.me.name;
+    D.putSystemVoucher(S, v);
+  } else throw bad('Nghiệp vụ không hợp lệ.');
+  const total = D.voucherTotal(v);
+  c.audit(D.SYS_SOURCES[f.kind] + ' ' + m + ' · ' + fmt(total) + ' ₫');
+  return { msg: D.SYS_SOURCES[f.kind] + ' ' + m + (v.lines.length ? ': ' + v.lines.length + ' dòng, ' + fmt(total) + ' ₫' : ': không có phát sinh') };
+};
+A.ktLock = (c, f) => {
+  c.need('kt.lock'); const S = c.S, m = f.month; if (!MONTH.test(m)) throw bad('Kỳ không hợp lệ.');
+  if (f.lock) {
+    if (S.acct.lockedTo && m <= S.acct.lockedTo) throw bad('Kỳ ' + m + ' đã khóa.');
+    const end = D.monthEnd(m), un = S.acct.vouchers.filter((v) => !v.posted && v.date <= end);
+    if (un.length) throw bad('Còn ' + un.length + ' chứng từ chưa ghi sổ đến hết kỳ ' + m + ' (' + un.slice(0, 3).map((v) => v.no || v.desc).join(', ') + '…).');
+    if (!D.sysVoucher(S, 'close', m)) throw bad('Chưa kết chuyển lãi lỗ tháng ' + m + '.');
+    S.acct.lockedTo = m;
+  } else {
+    if (!S.acct.lockedTo || m > S.acct.lockedTo) throw bad('Kỳ ' + m + ' chưa khóa.');
+    S.acct.lockedTo = D.prevMonth(m) < S.acct.start.slice(0, 7) ? '' : D.prevMonth(m);
+  }
+  c.audit((f.lock ? 'Khóa sổ đến hết ' : 'Mở khóa sổ từ ') + m);
+  return { msg: f.lock ? 'Đã khóa sổ đến hết tháng ' + m : 'Đã mở khóa sổ từ tháng ' + m };
+};
+A.ktCatalog = (c, f) => {
+  c.need('kt.catalog'); const S = c.S, a = S.acct;
+  if (f.kind === 'account') {
+    const parent = String(f.parent || ''), no = String(f.no || '').trim(), name = str(f.name, 120);
+    if (!D.acctOf(S, parent)) throw bad('Tài khoản cha không tồn tại.');
+    if (!/^\d{4,6}$/.test(no) || no.indexOf(parent) !== 0 || no === parent) throw bad('Số tài khoản con phải bắt đầu bằng ' + parent + ' và dài hơn.');
+    if (D.acctOf(S, no)) throw bad('Số tài khoản đã tồn tại.'); if (!name) throw bad('Nhập tên tài khoản.');
+    if (D.isLeaf(S, parent) && D.allVouchers(S).some((v) => v.lines.some((l) => l.dr === parent || l.cr === parent))) throw bad('Tài khoản ' + parent + ' đã có phát sinh, không mở thêm tài khoản con được.');
+    a.accounts.push({ no, name, parent }); a.accounts.sort((x, y) => (x.no < y.no ? -1 : 1));
+    c.audit('Thêm tài khoản ' + no + ' ' + name); return { msg: 'Đã thêm tài khoản ' + no };
+  }
+  const name = str(f.name, 160); if (!name) throw bad('Nhập tên.');
+  if (f.kind === 'bank') { a.banks.push({ id: uid('bk'), name, no: str(f.no, 40) }); }
+  else if (f.kind === 'supplier' || f.kind === 'customer') {
+    const tax = str(f.tax, 14); if (tax && !/^\d{10}(-\d{3})?$/.test(tax)) throw bad('Mã số thuế phải có 10 số (hoặc 10 số-3 số).');
+    (f.kind === 'supplier' ? a.suppliers : a.customers).push({ id: uid(f.kind === 'supplier' ? 'ncc' : 'kh'), name, tax, note: str(f.note, 120) });
+  } else throw bad('Danh mục không hợp lệ.');
+  c.audit('Thêm danh mục ' + f.kind + ': ' + name); return { msg: 'Đã thêm ' + name };
+};
 
 /* ---------- Hệ thống ---------- */
 A.settings = (c, f) => {

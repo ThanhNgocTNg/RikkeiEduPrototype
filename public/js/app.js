@@ -51,7 +51,8 @@ function roleNames(u){ return (u.roles||[]).map(function(r){return S.roles[r]?S.
 /* ---- điều hướng ---- */
 var NAV=[['Học vụ',[['','Tổng quan','home','dash.view'],['hocvien','Học viên & công nợ','users','hv.view'],['hoahong','Hoa hồng tư vấn','percent','hh.view']]],
  ['Nhân sự & lương',[['nhansu','Hồ sơ nhân sự','idcard','ns.view'],['phanhang','Phân hạng tháng','layers','ph.view'],['bangluong','Bảng lương','table','bl.view'],['thuong','Thưởng P3 & phạt','gift','p3.view'],['cochel','Cơ chế lương 3P','sliders','cc.view']]],
- ['Vận hành',[['hanhchinh','Tài sản & VPP','box','dash.view'],['ketoan','Thu chi & sổ sách','book','dash.view']]],
+ ['Tài chính – Kế toán',[['taichinh','Tổng quan tài chính','trend','kt.view'],['quy','Quỹ tiền mặt','cash','kt.view'],['nganhang','Ngân hàng','wallet','kt.view'],['muaban','Mua bán & công nợ','percent','kt.view'],['tonghop','Tổng hợp & cuối kỳ','check','kt.view'],['baocao','Sổ sách & báo cáo','book','kt.report'],['danhmuc','Danh mục kế toán','table','kt.view']]],
+ ['Vận hành',[['hanhchinh','Tài sản & VPP','box','dash.view']]],
  ['Hệ thống',[['phanquyen','Tài khoản & phân quyền','shield','sys.users'],['nhatky','Nhật ký hoạt động','history','sys.audit'],['caidat','Cài đặt & dữ liệu','settings','sys.settings|sys.data']]]];
 var ROUTE_PERM={hv:'hv.view'}; NAV.forEach(function(g){g[1].forEach(function(i){ROUTE_PERM[i[0]]=i[3];});});
 function firstAllowed(){ for(var i=0;i<NAV.length;i++) for(var j=0;j<NAV[i][1].length;j++) if(can(NAV[i][1][j][3])) return NAV[i][1][j][0]; return null; }
@@ -61,6 +62,10 @@ function pending(){
   if(can('ph.lock') && !(S.rankings[m]&&S.rankings[m].locked)) out.push(['layers','Phân hạng '+mlabel(m).toLowerCase()+' chưa chốt','#/phanhang']);
   var pb=S.bonuses.filter(function(b){return b.status!=='Đã duyệt';}).length; if(can('p3.approve') && pb) out.push(['gift',pb+' đợt thưởng P3 chờ duyệt','#/thuong']);
   var dr=S.policies.filter(function(p){return p.status==='draft';}).length; if(can('cc.activate') && dr) out.push(['sliders',dr+' bản nháp cơ chế lương chờ duyệt','#/cochel']);
+  if(S.acct){
+    var un=S.acct.vouchers.filter(function(v){return !v.posted;}).length; if(can('kt.post') && un) out.push(['book',un+' chứng từ kế toán chưa ghi sổ','#/taichinh']);
+    if(can('kt.close') && !isLocked(S,monthEnd(m)) && !sysVoucher(S,'close',m)) out.push(['check','Cuối kỳ '+mlabel(m).toLowerCase()+' chưa kết chuyển lãi lỗ','#/tonghop']);
+  }
   return out;
 }
 function renderShell(r){
@@ -235,7 +240,6 @@ P.cochel=function(){
 };
 
 P.hanhchinh=function(){ return pageHead('Vận hành','Tài sản & văn phòng phẩm','')+note('i','Phân hệ Hành chính (Giai đoạn 3) chưa có trong bản thử này. Xem đặc tả ở Mục 5 của tài liệu PRD.'); };
-P.ketoan=function(){ return pageHead('Vận hành','Thu chi & sổ sách','')+note('i','Phân hệ Kế toán (Giai đoạn 4) chưa có trong bản thử này. Phiếu thu học phí và bảng lương đã có số liệu để sau này sinh bút toán (Mục 6.13 PRD).'); };
 
 /* ---------- Tài khoản & phân quyền ---------- */
 P.phanquyen=function(){
@@ -282,13 +286,13 @@ function renderLogin(){
   if(demo){ acc='<div class="row" style="gap:12px"><span style="flex:1;height:1px;background:var(--line)"></span><span class="small mut">Chế độ demo · mật khẩu mọi tài khoản: <b>'+esc(demo.password)+'</b></span><span style="flex:1;height:1px;background:var(--line)"></span></div><div class="acc">'+
     demo.accounts.map(function(u){return '<button type="button" data-act="fillLogin" data-email="'+esc(u.email)+'">'+av(u.name)+'<span><b>'+esc(u.name)+'</b><small>'+esc(u.roles.join(', '))+'</small></span></button>';}).join('')+'</div>'; }
   return '<div class="login"><div class="l"><div class="lgw">'+(LOGO_OK===false?'<b style="color:#0F172A;font-size:20px">Rikkei Education</b>':'<img src="'+LOGO+'" alt="Rikkei Education">')+'</div>'+
-  '<div><h2>Hệ thống quản trị nội bộ</h2><p>Học viên – học phí – công nợ, hoa hồng tư vấn, nhân sự và lương 3P trên một nền dữ liệu chung.</p></div><div style="opacity:.85;font-size:13px">v'+esc(META.version||'')+' · '+esc(META.stage||'')+'</div></div>'+
+  '<div><h2>Hệ thống quản trị nội bộ</h2><p>Học viên – học phí – công nợ, hoa hồng tư vấn, nhân sự – lương 3P và kế toán (quỹ, ngân hàng, sổ sách, báo cáo) trên một nền dữ liệu chung.</p></div><div style="opacity:.85;font-size:13px">v'+esc(META.version||'')+' · '+esc(META.stage||'')+'</div></div>'+
   '<div class="r"><div class="panel"><div><h1>Đăng nhập</h1><p class="sub">Dùng email công ty và mật khẩu do Quản trị viên cấp.</p></div>'+
   '<form data-login style="display:flex;flex-direction:column;gap:12px"><label class="f">Email<input name="email" type="email" required autocomplete="username"></label><label class="f">Mật khẩu<input name="password" type="password" required autocomplete="current-password"></label><button class="btn p" style="height:46px;justify-content:center">Đăng nhập</button></form>'+acc+'</div></div></div>';
 }
 
 /* ---- modal ---- */
-function openModal(html){ document.getElementById('mbox').innerHTML=html; document.getElementById('modal').classList.add('open'); var f=document.querySelector('#mbox input:not([type=hidden]),#mbox select'); if(f) f.focus(); }
+function openModal(html){ document.getElementById('mbox').classList.remove('wide'); document.getElementById('mbox').innerHTML=html; document.getElementById('modal').classList.add('open'); var f=document.querySelector('#mbox input:not([type=hidden]),#mbox select'); if(f) f.focus(); }
 function closeModal(){ document.getElementById('modal').classList.remove('open'); }
 function mfoot(lbl){ return '<div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="close">Hủy</button><button class="btn p">'+lbl+'</button></div>'; }
 

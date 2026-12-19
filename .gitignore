@@ -8,3 +8,6 @@ node_modules/
 *.log
 .DS_Store
 Thumbs.db
+
+# Bản xem thử đóng gói (tạo lại bằng npm run build-demo)
+dist/
