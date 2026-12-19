@@ -16,7 +16,7 @@ const wrap = (src) => '(function(require,module,exports){\n' + src.replace(/^'us
 const backend = `
 /* ===== Máy chủ giả lập chạy trong trình duyệt (chỉ dành cho bản xem thử) ===== */
 (function(){
-  var DEMO_PASSWORD = 'Rikkei@2026', KEY = 'rk-demo-db-v1', VERSION = ${JSON.stringify(VERSION)};
+  var DEMO_PASSWORD = 'Rikkei@2026', KEY = 'rk-demo-db-v2', VERSION = ${JSON.stringify(VERSION)};
   var D = window.__D;
   function hex(n){ var a=new Uint8Array(n); crypto.getRandomValues(a); return Array.prototype.map.call(a,function(b){return ('0'+b.toString(16)).slice(-2);}).join(''); }
   var auth = { hashPassword:function(pw){ return 'demo:'+pw; }, verifyPassword:function(pw,h){ return h==='demo:'+pw; }, destroyUserSessions:function(){} };
@@ -100,6 +100,7 @@ window.__D = module.exports;
 <script>${safe(backend)}</script>
 <script>${safe(rd('public/js/app.js'))}</script>
 <script>${safe(rd('public/js/ketoan.js'))}</script>
+<script>${safe(rd('public/js/dashboards.js'))}</script>
 <script>
 /* Xuất file trong bản xem thử: dùng quyền "downloads" của trang Claude nếu có. */
 (function(){ var dl = null;

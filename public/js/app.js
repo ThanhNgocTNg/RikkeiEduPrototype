@@ -49,9 +49,9 @@ function pageHead(crumb,title,sub,actions){ return '<div class="head"><div><div 
 function roleNames(u){ return (u.roles||[]).map(function(r){return S.roles[r]?S.roles[r].name:r;}).join(', '); }
 
 /* ---- điều hướng ---- */
-var NAV=[['Học vụ',[['','Tổng quan','home','dash.view'],['hocvien','Học viên & công nợ','users','hv.view'],['hoahong','Hoa hồng tư vấn','percent','hh.view']]],
+var NAV=[['Học vụ',[['','Tổng quan','home','dash.view'],['hocvien','Học viên & công nợ','users','hv.view'],['theodoi','Theo dõi học viên','history','hv.view'],['hoahong','Hoa hồng tư vấn','percent','hh.view']]],
  ['Nhân sự & lương',[['nhansu','Hồ sơ nhân sự','idcard','ns.view'],['phanhang','Phân hạng tháng','layers','ph.view'],['bangluong','Bảng lương','table','bl.view'],['thuong','Thưởng P3 & phạt','gift','p3.view'],['cochel','Cơ chế lương 3P','sliders','cc.view']]],
- ['Tài chính – Kế toán',[['taichinh','Tổng quan tài chính','trend','kt.view'],['quy','Quỹ tiền mặt','cash','kt.view'],['nganhang','Ngân hàng','wallet','kt.view'],['muaban','Mua bán & công nợ','percent','kt.view'],['tonghop','Tổng hợp & cuối kỳ','check','kt.view'],['baocao','Sổ sách & báo cáo','book','kt.report'],['danhmuc','Danh mục kế toán','table','kt.view']]],
+ ['Tài chính – Kế toán',[['dashtc','Dashboard tài chính','trend','kt.report|kt.view'],['taichinh','Tổng quan tài chính','wallet','kt.view'],['quy','Quỹ tiền mặt','cash','kt.view'],['nganhang','Ngân hàng','wallet','kt.view'],['muaban','Mua bán & công nợ','percent','kt.view'],['tonghop','Tổng hợp & cuối kỳ','check','kt.view'],['baocao','Sổ sách & báo cáo','book','kt.report'],['danhmuc','Danh mục kế toán','table','kt.view']]],
  ['Vận hành',[['hanhchinh','Tài sản & VPP','box','dash.view']]],
  ['Hệ thống',[['phanquyen','Tài khoản & phân quyền','shield','sys.users'],['nhatky','Nhật ký hoạt động','history','sys.audit'],['caidat','Cài đặt & dữ liệu','settings','sys.settings|sys.data']]]];
 var ROUTE_PERM={hv:'hv.view'}; NAV.forEach(function(g){g[1].forEach(function(i){ROUTE_PERM[i[0]]=i[3];});});
@@ -66,6 +66,8 @@ function pending(){
     var un=S.acct.vouchers.filter(function(v){return !v.posted;}).length; if(can('kt.post') && un) out.push(['book',un+' chứng từ kế toán chưa ghi sổ','#/taichinh']);
     if(can('kt.close') && !isLocked(S,monthEnd(m)) && !sysVoucher(S,'close',m)) out.push(['check','Cuối kỳ '+mlabel(m).toLowerCase()+' chưa kết chuyển lãi lỗ','#/tonghop']);
   }
+  if(can('hv.status')){ var t=TODAY(), rs=S.enrollments.filter(function(en){ return en.status==='Bảo lưu' && en.reserve && en.reserve.until && daysBetween(t,en.reserve.until)<=14 && visibleEnrollment(S,ME,en); }).length;
+    if(rs) out.push(['history',rs+' học viên bảo lưu sắp đến (hoặc đã quá) ngày hẹn quay lại','#/theodoi']); }
   return out;
 }
 function renderShell(r){
@@ -315,8 +317,7 @@ A.receiptForm=function(d){ var en=byId(S.enrollments,d.id), st=enrollmentState(S
   openModal('<div><h2 style="font-size:20px">Tạo phiếu thu</h2><p class="sub">Còn nợ '+fmt(st.debt)+' ₫. Tiền thu tự phân bổ vào các đợt theo thứ tự.</p></div><form data-form="receipt"><input type="hidden" name="id" value="'+en.id+'"><div class="fg"><label class="f">Số tiền (₫)<input name="amount" type="number" value="'+def+'" min="1"></label><label class="f">Ngày thu<input name="date" type="date" value="'+TODAY()+'"></label><label class="f">Hình thức<select name="method"><option>Chuyển khoản</option><option>Tiền mặt</option><option>Quẹt thẻ</option><option>Trả góp qua đối tác</option></select></label></div>'+mfoot('Lưu phiếu thu')+'</form>'); };
 A.refundForm=function(d){ var en=byId(S.enrollments,d.id), st=enrollmentState(S,en,TODAY());
   openModal('<div><h2 style="font-size:20px">Hoàn học phí</h2><p class="sub">Đã thu ròng '+fmt(st.net)+' ₫. Hoàn phí sinh khoản thu hồi hoa hồng âm cho tư vấn viên.</p></div><form data-form="refund"><input type="hidden" name="id" value="'+en.id+'"><div class="fg"><label class="f">Số tiền hoàn (₫)<input name="amount" type="number" min="1" max="'+st.net+'"></label><label class="f">Ngày<input name="date" type="date" value="'+TODAY()+'"></label><label class="f full">Lý do<input name="reason" required></label><label class="row small full" style="gap:8px"><input type="checkbox" name="quit" checked>Chuyển trạng thái sang Thôi học</label></div>'+mfoot('Lưu hoàn phí')+'</form>'); };
-A.statusForm=function(d){ var en=byId(S.enrollments,d.id);
-  openModal('<div><h2 style="font-size:20px">Đổi trạng thái</h2></div><form data-form="status"><input type="hidden" name="id" value="'+en.id+'"><div class="fg"><label class="f">Trạng thái mới<select name="status">'+STATUSES.map(function(s){return '<option'+(s===en.status?' selected':'')+'>'+s+'</option>';}).join('')+'</select></label><label class="f">Ngày hiệu lực<input name="date" type="date" value="'+TODAY()+'"></label><label class="f full">Lý do (bắt buộc)<input name="reason" required></label></div>'+mfoot('Lưu')+'</form>'); };
+/* A.statusForm: xem public/js/dashboards.js */
 A.empForm=function(d){ var e=byId(S.employees,d.id)||{block:'kd',dependents:0,defaultRank:'L3',boSalary:0,name:'',dept:''};
   openModal('<div><h2 style="font-size:20px">'+(d.id?'Sửa':'Thêm')+' nhân sự</h2></div><form data-form="emp"><input type="hidden" name="id" value="'+(d.id||'')+'"><div class="fg"><label class="f">Họ tên<input name="name" required value="'+esc(e.name)+'"></label><label class="f">Phòng ban<input name="dept" value="'+esc(e.dept)+'"></label>'+
   '<label class="f">Khối lương<select name="block">'+Object.keys(BLOCKS).map(function(k){return '<option value="'+k+'"'+(k===e.block?' selected':'')+'>'+BLOCKS[k]+'</option>';}).join('')+'</select></label><label class="f">Hạng mặc định<select name="defaultRank">'+['L1','L2','L3','L4','L5'].map(function(x){return '<option'+(x===e.defaultRank?' selected':'')+'>'+x+'</option>';}).join('')+'</select></label>'+

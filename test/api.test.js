@@ -7,6 +7,7 @@ const path = require('path');
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rk-test-'));
 const { server } = require('../server/server.js');
+const D = require('../shared/domain.js');
 
 let base;
 test.before(() => new Promise((r) => server.listen(0, '127.0.0.1', () => { base = 'http://127.0.0.1:' + server.address().port; r(); })));
@@ -120,4 +121,24 @@ test('tư vấn viên không nhận dữ liệu kế toán', async () => {
   const ck = await login('mai.tt@rikkei.edu.vn');
   const { state } = await (await fetch(base + '/api/state', { headers: { Cookie: ck } })).json();
   assert.strictEqual(state.acct, undefined);
+});
+
+test('đổi trạng thái: chặn chuyển sai, bảo lưu cần ngày hẹn, quay lại thì dời hạn đợt chưa đóng', async () => {
+  const ck = await login('admin@rikkei.edu.vn');
+  assert.strictEqual((await call(ck, 'status', { id: 'en12', status: 'Đang học', reason: 'x' })).status, 400, 'Hoàn thành không đổi được');
+  assert.strictEqual((await call(ck, 'status', { id: 'en1', status: 'Bảo lưu', reason: 'Ốm', date: '2026-12-01' })).status, 400, 'thiếu ngày hẹn');
+  assert.strictEqual((await call(ck, 'status', { id: 'en1', status: 'Bảo lưu', reason: 'Ốm', date: '2026-12-01', until: '2027-02-01' })).status, 200);
+  let s = (await (await fetch(base + '/api/state', { headers: { Cookie: ck } })).json()).state;
+  const before = s.enrollments.find((e) => e.id === 'en1');
+  assert.strictEqual(before.reserve.until, '2027-02-01');
+  const r = await call(ck, 'status', { id: 'en1', status: 'Đang học', reason: 'Khỏe lại', date: '2026-12-31', classId: 'c2' });
+  assert.strictEqual(r.status, 200);
+  const after = (await r.json()).state.enrollments.find((e) => e.id === 'en1');
+  assert.strictEqual(after.classId, 'c2');
+  assert.ok(!after.reserve);
+  const last = before.installments[2], moved = after.installments[2];
+  assert.strictEqual(D.daysBetween(last.due, moved.due), 30, 'đợt chưa đóng lùi 30 ngày');
+  assert.strictEqual(after.installments[0].due, before.installments[0].due, 'đợt đã đóng giữ nguyên');
+  assert.strictEqual((await call(ck, 'status', { id: 'en1', status: 'Thôi học', reason: '', quitReason: 'Sai' })).status, 400);
+  assert.strictEqual((await call(ck, 'status', { id: 'en1', status: 'Thôi học', quitReason: 'Khó khăn tài chính' })).status, 200);
 });

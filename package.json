@@ -1,6 +1,6 @@
 {
   "name": "rikkei-edu-prototype",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "private": true,
   "description": "Web app quản trị nội bộ Rikkei Education (HCNS & Kế toán) – bản prototype",
   "scripts": {

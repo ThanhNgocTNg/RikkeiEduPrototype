@@ -77,3 +77,33 @@ test('kế toán: dữ liệu mẫu cân Nợ = Có, quỹ không âm, phân b�
   const net3341 = pv.lines.reduce((a, l) => a + (l.cr === '3341' ? l.amt : 0) - (l.dr === '3341' ? l.amt : 0), 0);
   assert.strictEqual(net3341, pr.tot.net, 'phải trả NLĐ sau khấu trừ = tổng thực nhận');
 });
+
+test('theo dõi học viên: đếm trạng thái, bảo lưu, thôi học, tuổi nợ', () => {
+  const S = D.seed(), today = '2026-12-19';
+  const st = D.studentStats(S, today, ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']);
+  assert.strictEqual(st.total, S.enrollments.length);
+  assert.strictEqual(Object.values(st.by).reduce((a, b) => a + b, 0), st.total);
+  assert.strictEqual(st.reserve.length, st.by['Bảo lưu']);
+  assert.ok(st.reserve.every((r) => r.until && r.from));
+  assert.strictEqual(st.quit.length, st.by['Thôi học']);
+  assert.ok(st.lost > 0, 'có học phí bỏ dở');
+  assert.strictEqual(st.flow['2026-10']['Thôi học'], 1);
+  // Tuổi nợ cộng lại = tổng công nợ (trừ thôi học)
+  const ag = D.receivableAging(S, today); let t = 0; D.AGING.forEach((a) => { t += ag[a[0]].amt; });
+  const debt = S.enrollments.filter((e) => e.status !== 'Thôi học').reduce((a, e) => a + D.enrollmentState(S, e, today).debt, 0);
+  assert.strictEqual(t, debt);
+  assert.ok(ag.a90p.amt > 0 && ag.bl.amt > 0);
+  // Hoàn thành mà chưa đóng đủ vẫn còn nợ
+  const en = S.enrollments.find((e) => e.status === 'Đang học'); en.status = 'Hoàn thành';
+  assert.ok(D.enrollmentState(S, en, today).debt > 0);
+});
+
+test('dashboard tài chính: lãi lỗ khớp báo cáo, dòng tiền khớp số dư', () => {
+  const S = D.seed(), ms = ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'];
+  const T = D.financeTrend(S, ms), is = D.incomeStatement(S, '2026-01', '2026-11');
+  assert.strictEqual(T.reduce((a, r) => a + r.profit, 0), is.c60);
+  const open = S.acct.opening['1111'] + S.acct.opening['1121'];
+  assert.strictEqual(open + T.reduce((a, r) => a + r.cin - r.cout, 0), T[T.length - 1].cash);
+  assert.ok(D.expenseMix(S, '2026-01', '2026-11').length > 0);
+  assert.ok(D.collectedByProgram(S, '2026-01', '2026-11').every((r) => r.amt > 0));
+});

@@ -85,19 +85,56 @@ A.refund = (c, f) => {
   if (D.isLocked(c.S, date)) throw bad('Kỳ kế toán ' + date.slice(0, 7) + ' đã khóa sổ, không hoàn phí vào kỳ này được.');
   c.S.receipts.push({ id: uid('r'), no: 'PC-' + String(c.S.receipts.length + 1).padStart(4, '0'), enrollmentId: en.id, date, amount: amt, method: 'Chuyển khoản', kind: 'hoan' });
   en.log.push({ date, by: c.me.name, text: 'Hoàn ' + fmt(amt) + ' ₫ · ' + reason });
-  if (f.quit) { en.status = 'Thôi học'; en.log.push({ date, by: c.me.name, text: 'Chuyển trạng thái: Thôi học' }); }
+  if (f.quit && en.status !== 'Thôi học') {
+    (en.hist || (en.hist = [])).push({ date, from: en.status, to: 'Thôi học', reason });
+    en.quit = { date, reason: D.QUIT_REASONS.includes(f.quitReason) ? f.quitReason : 'Khác', note: reason };
+    delete en.reserve; en.status = 'Thôi học'; en.log.push({ date, by: c.me.name, text: 'Chuyển trạng thái: Thôi học' });
+  }
   c.audit('Hoàn ' + fmt(amt) + ' ₫ cho ' + studentName(c.S, en));
   return { msg: 'Đã ghi nhận hoàn phí' };
 };
 A.status = (c, f) => {
   c.need('hv.status');
-  const en = enrollmentOf(c, f.id);
-  if (!D.STATUSES.includes(f.status)) throw bad('Trạng thái không hợp lệ.');
-  const reason = str(f.reason); if (!reason) throw bad('Nhập lý do.');
-  const date = DATE.test(f.date) ? f.date : today(c.S);
-  en.log.push({ date, by: c.me.name, text: 'Trạng thái: ' + en.status + ' → ' + f.status + ' · ' + reason });
-  c.audit('Đổi trạng thái ' + studentName(c.S, en) + ': ' + en.status + ' → ' + f.status);
-  en.status = f.status;
+  const en = enrollmentOf(c, f.id), S = c.S, from = en.status, to = f.status;
+  if (!D.STATUSES.includes(to)) throw bad('Trạng thái không hợp lệ.');
+  if (!(D.TRANSITIONS[from] || []).includes(to)) throw bad('Không chuyển được từ "' + from + '" sang "' + to + '".');
+  const date = DATE.test(f.date) ? f.date : today(S);
+  let reason = str(f.reason);
+  if (to === 'Thôi học') {
+    if (!D.QUIT_REASONS.includes(f.quitReason)) throw bad('Chọn lý do thôi học.');
+    reason = f.quitReason + (reason ? ' – ' + reason : '');
+  }
+  if (!reason) throw bad('Nhập lý do.');
+  let extra = '';
+  if (to === 'Bảo lưu') {
+    if (!DATE.test(f.until) || f.until <= date) throw bad('Ngày dự kiến quay lại học phải sau ngày bảo lưu.');
+    if (f.until > D.addMonths(date, 12)) throw bad('Bảo lưu tối đa 12 tháng.');
+    en.reserve = { from: date, until: f.until, reason };
+    extra = ' (đến ' + f.until + ')';
+  }
+  if (from === 'Bảo lưu' && to === 'Đang học') {
+    // Quay lại học: dời hạn các đợt chưa đóng đủ theo số ngày đã bảo lưu, có thể chuyển sang lớp mới cùng chương trình
+    const r = en.reserve || { from: date }, days = Math.max(0, D.daysBetween(r.from, date));
+    const st = D.enrollmentState(S, en, date);
+    if (days) {
+      en.installments.forEach((i, k) => {
+        if (st.inst[k].rest > 0) { const d = new Date(i.due + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + days); i.due = d.toISOString().slice(0, 10); }
+      });
+      extra += ' · dời hạn các đợt chưa đóng thêm ' + days + ' ngày';
+    }
+    if (f.classId && f.classId !== en.classId) {
+      const nc = byId(S.classes, f.classId), oc = byId(S.classes, en.classId);
+      if (!nc || nc.programId !== oc.programId) throw bad('Lớp mới phải cùng chương trình.');
+      extra += ' · chuyển từ lớp ' + oc.code + ' sang ' + nc.code; en.classId = nc.id;
+    }
+    en.lastReserve = r; delete en.reserve;
+  }
+  if (to === 'Thôi học') en.quit = { date, reason: f.quitReason, note: str(f.reason) };
+  if (from === 'Thôi học') delete en.quit;
+  (en.hist || (en.hist = [])).push({ date, from, to, reason });
+  en.log.push({ date, by: c.me.name, text: 'Trạng thái: ' + from + ' → ' + to + ' · ' + reason + extra });
+  c.audit('Đổi trạng thái ' + studentName(S, en) + ': ' + from + ' → ' + to);
+  en.status = to;
   return { msg: 'Đã đổi trạng thái' };
 };
 A.comApprove = (c, f) => {

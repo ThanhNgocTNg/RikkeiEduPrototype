@@ -4,6 +4,9 @@
 var BLOCKS = {kd:'Kinh doanh', dt:'Đào tạo', tg:'Trợ giảng', mkt:'PR – Marketing', bo:'BO / Vận hành & hỗ trợ'};
 var STATUSES = ['Đã đặt cọc','Đang học','Bảo lưu','Thôi học','Hoàn thành'];
 var PLANS = {full:{name:'Thu 1 lần',parts:[[100,0]]}, d2:{name:'2 đợt 50 – 50% (cách 2 tháng)',parts:[[50,0],[50,2]]}, d3:{name:'3 đợt 30 – 30 – 40% (hằng tháng)',parts:[[30,0],[30,1],[40,2]]}};
+/* Trạng thái được phép chuyển sang (đã đặt cọc → đang học → bảo lưu / thôi học / hoàn thành; thôi học có thể quay lại học) */
+var TRANSITIONS = {'Đã đặt cọc':['Đang học','Thôi học'], 'Đang học':['Bảo lưu','Thôi học','Hoàn thành'], 'Bảo lưu':['Đang học','Thôi học'], 'Thôi học':['Đang học'], 'Hoàn thành':[]};
+var QUIT_REASONS = ['Khó khăn tài chính','Không theo kịp chương trình','Bận công việc / chuyển chỗ ở','Sức khỏe / gia đình','Không hài lòng chất lượng','Khác'];
 var BONUS_TYPES = ['Lương vượt KPI / TOP xuất sắc','Lương thưởng bù cuối năm','Phụ cấp quản lý team / công việc đặc thù'];
 
 /* ----- Phân quyền ----- */
@@ -70,7 +73,8 @@ function seed(){
       {id:'c4',code:'JP2412',programId:'p3',branch:'TP.HCM – Bình Thạnh',start:'2026-12-12'},
       {id:'c5',code:'DA2410',programId:'p4',branch:'Hà Nội – Thanh Xuân',start:'2026-10-20'},
       {id:'c6',code:'K2025-HK3',programId:'p5',branch:'Hà Nội – Cầu Giấy',start:'2026-09-01'},
-      {id:'c7',code:'AI2407',programId:'p6',branch:'Hà Nội – Thanh Xuân',start:'2026-07-15'}],
+      {id:'c7',code:'AI2407',programId:'p6',branch:'Hà Nội – Thanh Xuân',start:'2026-07-15'},
+      {id:'c8',code:'DA2403',programId:'p4',branch:'Hà Nội – Thanh Xuân',start:'2026-03-02'}],
     employees:[
       {id:'e1',name:'Trần Quốc Bảo',block:'kd',dept:'Tuyển sinh',dependents:0,defaultRank:'L2'},
       {id:'e2',name:'Trần Thị Mai',block:'kd',dept:'Tuyển sinh',dependents:0,defaultRank:'L2'},
@@ -95,11 +99,14 @@ function seed(){
     rankings:{}, bonuses:[], penalties:[]
   };
   var n=0;
-  function enroll(name, phone, classId, disc, plan, cons, status, created, pays){
+  function enroll(name, phone, classId, disc, plan, cons, status, created, pays, ext){
     n++; var sid='s'+n, c=S.classes.find(function(x){return x.id===classId;}), p=S.programs.find(function(x){return x.id===c.programId;});
     S.students.push({id:sid,code:'HV'+String(900+n).padStart(5,'0'),name:name,phone:phone,email:'',source:'Facebook'});
     var payable=Math.round(p.price*(1-disc/100)), eid='en'+n;
-    S.enrollments.push({id:eid,studentId:sid,classId:classId,listPrice:p.price,discountPct:disc,payable:payable,plan:plan,status:status,consultants:cons,created:created,installments:makeInstallments(payable,plan,c.start),log:[{date:created,text:'Ghi danh, trạng thái: '+status}]});
+    S.enrollments.push({id:eid,studentId:sid,classId:classId,listPrice:p.price,discountPct:disc,payable:payable,plan:plan,status:status,consultants:cons,created:created,installments:makeInstallments(payable,plan,c.start),log:[{date:created,text:'Ghi danh, trạng thái: '+status}],hist:[]});
+    var en=S.enrollments[S.enrollments.length-1];
+    ((ext&&ext.hist)||[]).forEach(function(h){ en.hist.push(h); en.log.push({date:h.date,text:'Trạng thái: '+h.from+' → '+h.to+' · '+h.reason}); });
+    if(ext&&ext.reserve) en.reserve=ext.reserve; if(ext&&ext.quit) en.quit=ext.quit;
     (pays||[]).forEach(function(x,i){ S.receipts.push({id:'r'+n+'_'+i,no:'PT-'+String(S.receipts.length+1).padStart(4,'0'),enrollmentId:eid,date:x[0],amount:x[1],method:x[2]||'Chuyển khoản',kind:x[3]||'thu'}); });
   }
   enroll('Phạm Minh Khang','0912345678','c1',10,'d3',[{empId:'e3',pct:70},{empId:'e4',pct:30}],'Đang học','2026-07-20',[['2026-08-03',13500000],['2026-09-04',13500000,'Tiền mặt']]);
@@ -112,7 +119,20 @@ function seed(){
   enroll('Mai Thu Hằng','0922777888','c4',0,'full',[{empId:'e5',pct:100}],'Đã đặt cọc','2026-11-08',[['2026-11-10',12000000]]);
   enroll('Vũ Đức Anh','0933888999','c7',0,'d2',[{empId:'e5',pct:100}],'Đang học','2026-07-01',[['2026-07-10',14000000]]);
   enroll('Ngô Thanh Hương','0944999000','c1',10,'d3',[{empId:'e2',pct:100}],'Đang học','2026-07-25',[['2026-08-02',13500000],['2026-09-05',13500000],['2026-11-12',18000000]]);
-  enroll('Đặng Hải Yến','0955000111','c7',0,'d2',[{empId:'e4',pct:100}],'Thôi học','2026-07-05',[['2026-07-12',14000000],['2026-11-15',4200000,'Chuyển khoản','hoan']]);
+  enroll('Đặng Hải Yến','0955000111','c7',0,'d2',[{empId:'e4',pct:100}],'Thôi học','2026-07-05',[['2026-07-12',14000000],['2026-11-15',4200000,'Chuyển khoản','hoan']],
+    {hist:[{date:'2026-11-15',from:'Đang học',to:'Thôi học',reason:'Bận công việc / chuyển chỗ ở'}],quit:{date:'2026-11-15',reason:'Bận công việc / chuyển chỗ ở',note:'Chuyển công tác vào TP.HCM'}});
+  enroll('Nguyễn Hoàng Nam','0901222333','c8',0,'full',[{empId:'e1',pct:100}],'Hoàn thành','2026-02-10',[['2026-02-12',40000000]],{hist:[{date:'2026-03-02',from:'Đã đặt cọc',to:'Đang học',reason:'Khai giảng'},{date:'2026-07-03',from:'Đang học',to:'Hoàn thành',reason:'Hoàn thành khóa, đạt chứng chỉ'}]});
+  enroll('Lê Phương Thảo','0902333444','c8',10,'d2',[{empId:'e2',pct:100}],'Hoàn thành','2026-02-18',[['2026-02-20',18000000],['2026-04-25',18000000]],{hist:[{date:'2026-03-02',from:'Đã đặt cọc',to:'Đang học',reason:'Khai giảng'},{date:'2026-07-03',from:'Đang học',to:'Hoàn thành',reason:'Hoàn thành khóa'}]});
+  enroll('Trịnh Minh Tuấn','0903444555','c3',0,'d3',[{empId:'e3',pct:100}],'Bảo lưu','2026-04-28',[['2026-05-05',17400000],['2026-06-08',17400000]],
+    {hist:[{date:'2026-05-10',from:'Đã đặt cọc',to:'Đang học',reason:'Khai giảng'},{date:'2026-09-15',from:'Đang học',to:'Bảo lưu',reason:'Đi công tác nước ngoài 4 tháng'}],reserve:{from:'2026-09-15',until:'2027-01-15',reason:'Đi công tác nước ngoài 4 tháng'}});
+  enroll('Cao Thùy Linh','0904555666','c1',10,'d3',[{empId:'e2',pct:100}],'Bảo lưu','2026-07-22',[['2026-08-01',13500000]],
+    {hist:[{date:'2026-08-05',from:'Đã đặt cọc',to:'Đang học',reason:'Khai giảng'},{date:'2026-10-20',from:'Đang học',to:'Bảo lưu',reason:'Nghỉ ốm, có giấy viện'}],reserve:{from:'2026-10-20',until:'2026-12-28',reason:'Nghỉ ốm, có giấy viện'}});
+  enroll('Đinh Văn Phúc','0905666777','c6',0,'d2',[{empId:'e1',pct:100}],'Thôi học','2026-08-18',[['2026-08-25',16000000]],
+    {hist:[{date:'2026-09-01',from:'Đã đặt cọc',to:'Đang học',reason:'Khai giảng'},{date:'2026-10-06',from:'Đang học',to:'Thôi học',reason:'Khó khăn tài chính'}],quit:{date:'2026-10-06',reason:'Khó khăn tài chính',note:'Không đóng đợt 2, không yêu cầu hoàn phí'}});
+  enroll('Hồ Ngọc Mai','0906777888','c3',0,'d3',[{empId:'e4',pct:100}],'Đang học','2026-04-30',[['2026-05-06',17400000]],{hist:[{date:'2026-05-10',from:'Đã đặt cọc',to:'Đang học',reason:'Khai giảng'}]});
+  enroll('Kiều Anh Tú','0907888999','c7',0,'full',[{empId:'e5',pct:100}],'Hoàn thành','2026-06-28',[['2026-07-02',28000000]],{hist:[{date:'2026-07-15',from:'Đã đặt cọc',to:'Đang học',reason:'Khai giảng'},{date:'2026-10-16',from:'Đang học',to:'Hoàn thành',reason:'Hoàn thành khóa'}]});
+  enroll('Tạ Quang Vinh','0908999000','c5',0,'d2',[{empId:'e3',pct:100}],'Thôi học','2026-10-08',[['2026-10-15',20000000],['2026-11-28',6000000,'Chuyển khoản','hoan']],
+    {hist:[{date:'2026-10-20',from:'Đã đặt cọc',to:'Đang học',reason:'Khai giảng'},{date:'2026-11-28',from:'Đang học',to:'Thôi học',reason:'Không theo kịp chương trình'}],quit:{date:'2026-11-28',reason:'Không theo kịp chương trình',note:'Hoàn 6 triệu theo chính sách'}});
   S.rankings['2026-11']={locked:false,rows:{e1:{kpi:137},e2:{kpi:106},e3:{kpi:99,final:'L2',reason:'Kèm cặp 2 nhân sự mới'},e4:{kpi:80},e5:{kpi:58},e6:{kpi:98},e7:{kpi:112},e8:{kpi:96},e9:{kpi:85},e10:{kpi:105,cost:92},e11:{},e12:{}}};
   S.rankings['2026-10']={locked:true,rows:{e1:{kpi:104,final:'L2'},e2:{kpi:101,final:'L2'},e3:{kpi:88,final:'L3'},e4:{kpi:84,final:'L3'},e5:{kpi:82,final:'L3'},e6:{kpi:96,final:'L3'},e7:{kpi:101,final:'L2'},e8:{kpi:100,final:'L2'},e9:{kpi:90,final:'L3'},e10:{kpi:95,cost:97,final:'L3'},e11:{final:'L3'},e12:{final:'L3'}}};
   S.commissionApprovals['2026-10']=true;
@@ -130,13 +150,81 @@ function netPaid(S, en){ return S.receipts.filter(function(r){return r.enrollmen
 function grossPaid(S, en){ return S.receipts.filter(function(r){return r.enrollmentId===en.id && r.kind!=='hoan';}).reduce(function(a,r){return a+r.amount;},0); }
 function enrollmentState(S, en, today){
   var paid=grossPaid(S,en), net=netPaid(S,en), left=paid, inst=en.installments.map(function(i){ var p=Math.min(i.amount,Math.max(0,left)); left-=p; return {no:i.no,due:i.due,amount:i.amount,paid:p,rest:i.amount-p}; });
-  var closed = en.status==='Thôi học' || en.status==='Hoàn thành';
+  var closed = en.status==='Thôi học'; // Hoàn thành mà chưa đóng đủ vẫn còn nợ
   var debt = closed ? 0 : Math.max(0, en.payable-paid);
   var frozen = en.status==='Bảo lưu';
   var next = closed ? null : inst.find(function(i){return i.rest>0;}) || null;
   var overdueAmt=0, overdueDays=0;
   if(!closed && !frozen){ inst.forEach(function(i){ if(i.rest>0 && i.due<today){ overdueAmt+=i.rest; overdueDays=Math.max(overdueDays, daysBetween(i.due,today)); } }); }
   return {paid:paid, net:net, debt:debt, inst:inst, next:next, overdueAmt:overdueAmt, overdueDays:overdueDays, refunded:paid-net};
+}
+
+/* ----- Theo dõi tình hình học viên ----- */
+/* Lịch sử chuyển trạng thái có cấu trúc (en.hist); bản ghi cũ không có thì lấy ngày ghi danh làm mốc trạng thái đầu */
+function statusEvents(en){
+  var h=(en.hist||[]).slice();
+  if(!h.length && en.status!=='Đã đặt cọc' && en.status!=='Đang học') h.push({date:en.created,from:'',to:en.status,reason:''});
+  return h;
+}
+function studentStats(S, today, months, filter){
+  var by={}, flow={}, reserve=[], quit=[], lost=0;
+  STATUSES.forEach(function(x){ by[x]=0; });
+  months.forEach(function(m){ flow[m]={'Ghi danh mới':0,'Bảo lưu':0,'Thôi học':0,'Hoàn thành':0}; });
+  S.enrollments.forEach(function(en){
+    if(filter && !filter(en)) return;
+    by[en.status]=(by[en.status]||0)+1;
+    var cm=en.created.slice(0,7); if(flow[cm]) flow[cm]['Ghi danh mới']++;
+    statusEvents(en).forEach(function(e){ var m=e.date.slice(0,7); if(flow[m] && flow[m][e.to]!==undefined) flow[m][e.to]++; });
+    var paid=grossPaid(S,en), net=netPaid(S,en);
+    if(en.status==='Bảo lưu'){
+      var r=en.reserve||{}, last=null; statusEvents(en).forEach(function(e){ if(e.to==='Bảo lưu') last=e; });
+      var from=r.from||(last&&last.date)||en.created, until=r.until||'';
+      reserve.push({en:en, from:from, until:until, reason:r.reason||(last&&last.reason)||'', days:daysBetween(from,today), left:until?daysBetween(today,until):null, debt:Math.max(0,en.payable-paid)});
+    }
+    if(en.status==='Thôi học'){
+      var q=en.quit||{}, lq=null; statusEvents(en).forEach(function(e){ if(e.to==='Thôi học') lq=e; });
+      var unpaid=Math.max(0,en.payable-paid); lost+=unpaid;
+      quit.push({en:en, date:q.date||(lq&&lq.date)||en.created, reason:q.reason||(lq&&lq.reason)||'Khác', note:q.note||'', paid:paid, refunded:paid-net, unpaid:unpaid});
+    }
+  });
+  var total=S.enrollments.filter(function(en){return !filter||filter(en);}).length, active=by['Đang học']+by['Đã đặt cọc'];
+  var reasons={}; quit.forEach(function(q){ reasons[q.reason]=(reasons[q.reason]||0)+1; });
+  reserve.sort(function(a,b){ return (a.left===null?1e9:a.left)-(b.left===null?1e9:b.left); });
+  quit.sort(function(a,b){ return a.date<b.date?1:-1; });
+  return {by:by, total:total, active:active, flow:flow, reserve:reserve, quit:quit, reasons:reasons, lost:lost,
+    quitRate: total? by['Thôi học']/total : 0, reserveRate: total? by['Bảo lưu']/total : 0};
+}
+/* Tuổi nợ học phí: chia phần còn phải đóng của từng đợt theo số ngày quá hạn */
+var AGING = [['nd','Chưa đến hạn'],['a30','Quá hạn 1–30 ngày'],['a60','31–60 ngày'],['a90','61–90 ngày'],['a90p','Trên 90 ngày'],['bl','Đang bảo lưu (tạm dừng)']];
+function receivableAging(S, today, filter){
+  var B={}, rows=[]; AGING.forEach(function(a){ B[a[0]]={amt:0,n:0}; });
+  S.enrollments.forEach(function(en){
+    if(filter && !filter(en)) return; if(en.status==='Thôi học') return;
+    var st=enrollmentState(S,en,today), seen={};
+    st.inst.forEach(function(i){ if(i.rest<=0) return;
+      var k; if(en.status==='Bảo lưu') k='bl'; else if(i.due>=today) k='nd'; else { var d=daysBetween(i.due,today); k=d<=30?'a30':d<=60?'a60':d<=90?'a90':'a90p'; }
+      B[k].amt+=i.rest; if(!seen[k]){ B[k].n++; seen[k]=1; }
+    });
+  });
+  return B;
+}
+function upcomingDue(S, today, days, filter){
+  var lim=new Date(today+"T00:00:00Z"); lim.setUTCDate(lim.getUTCDate()+days); var to=lim.toISOString().slice(0,10), out=[];
+  S.enrollments.forEach(function(en){
+    if(filter && !filter(en)) return; if(en.status==='Thôi học'||en.status==='Bảo lưu') return;
+    enrollmentState(S,en,today).inst.forEach(function(i){ if(i.rest>0 && i.due>=today && i.due<=to) out.push({en:en, no:i.no, due:i.due, rest:i.rest}); });
+  });
+  return out.sort(function(a,b){ return a.due<b.due?-1:1; });
+}
+/* Công nợ theo nhóm: key(en) trả về [mã, tên] hoặc danh sách [[mã, tên, tỷ lệ]] (chia theo tư vấn viên) */
+function debtBy(S, today, key, filter){
+  var M={};
+  S.enrollments.forEach(function(en){
+    if(filter && !filter(en)) return; var st=enrollmentState(S,en,today); if(!st.debt) return;
+    var ks=key(en); if(!Array.isArray(ks[0])) ks=[[ks[0],ks[1],100]];
+    ks.forEach(function(k){ var r=M[k[0]]||(M[k[0]]={id:k[0],name:k[1],debt:0,od:0,n:0}); r.debt+=Math.round(st.debt*k[2]/100); r.od+=Math.round(st.overdueAmt*k[2]/100); r.n++; });
+  });
+  return Object.keys(M).map(function(k){return M[k];}).sort(function(a,b){return b.debt-a.debt;});
 }
 
 /* ----- Hoa hồng (P2 khối Kinh doanh) ----- */
@@ -377,7 +465,7 @@ function revenueSchedule(S, month){
     var prior=allocatedBefore(S,en.id,month), closed=enrollmentClosedDate(en), target, frac=0, note='';
     if(en.status==='Bảo lưu'){ target=prior; note='Bảo lưu – tạm dừng phân bổ'; }
     else if(closed && closed<=end){ target=received; note=en.status+' – ghi nhận hết phần đã thu'; }
-    else { frac = end<start?0:Math.min(1,(daysBetween(start,end)+1)/Math.max(1,daysBetween(start,finish))); target=Math.min(received, Math.round(en.payable*frac)); note='Đã học '+Math.round(frac*100)+'% khóa'; }
+    else { frac = end<start?0:Math.min(1,(daysBetween(start,end)+1)/Math.max(1,daysBetween(start,finish))); target=Math.max(Math.min(received, Math.round(en.payable*frac)), Math.min(prior, received)); note='Đã học '+Math.round(frac*100)+'% khóa'; }
     var st=S.students.find(function(x){return x.id===en.studentId;})||{};
     rows.push({en:en, student:st, cls:c, received:received, prior:prior, target:target, amount:target-prior, deferred:received-target, frac:frac, note:note});
   });
@@ -445,6 +533,37 @@ function incomeStatement(S, from, to){
   return r;
 }
 
+/* ----- Số liệu cho dashboard tài chính ----- */
+function isCash(no){ return no.indexOf('111')===0 || no.indexOf('112')===0 || no.indexOf('113')===0; }
+function financeTrend(S, months){
+  return months.map(function(m){
+    var is=incomeStatement(S,m,m), from=m+'-01', to=monthEnd(m), cin=0, cout=0;
+    postedLines(S,{from:from,to:to}).forEach(function(x){ var d=isCash(x.l.dr), c=isCash(x.l.cr); if(d&&!c) cin+=x.l.amt; else if(c&&!d) cout+=x.l.amt; });
+    var B=balances(S,'0000-00-00',to);
+    return {m:m, rev:is.c10+is.c21+is.c31, exp:is.c11+is.c22+is.c25+is.c26+is.c32+is.c51, profit:is.c60, cin:cin, cout:cout, cash:B['111'].close+B['112'].close, deferred:-B['3387'].close, ar:B['131'].close, ap:-B['331'].close};
+  });
+}
+/* Cơ cấu chi phí theo tài khoản chi tiết (lấy phát sinh Nợ ròng của TK chi phí, bỏ bút toán kết chuyển) */
+function expenseMix(S, fromM, toM){
+  var A={};
+  postedLines(S,{from:fromM+'-01',to:monthEnd(toM),skip:function(v){return v.source==='close';}}).forEach(function(x){ A[x.l.dr]=(A[x.l.dr]||0)+x.l.amt; A[x.l.cr]=(A[x.l.cr]||0)-x.l.amt; });
+  var out=[];
+  Object.keys(A).forEach(function(no){
+    if(!(no.indexOf('154')===0 || EXPENSE_ACC.some(function(p){return p!=='521' && no.indexOf(p)===0;})) || A[no]<=0) return;
+    var a=acctOf(S,no); out.push({no:no, name:a?a.name:no, amt:A[no]});
+  });
+  return out.sort(function(a,b){return b.amt-a.amt;});
+}
+/* Thực thu học phí (trừ hoàn) theo chương trình trong khoảng tháng */
+function collectedByProgram(S, fromM, toM){
+  var M={};
+  S.receipts.forEach(function(r){ var m=r.date.slice(0,7); if(m<fromM||m>toM) return;
+    var en=S.enrollments.find(function(e){return e.id===r.enrollmentId;}); if(!en) return;
+    var c=S.classes.find(function(x){return x.id===en.classId;}), p=c&&S.programs.find(function(x){return x.id===c.programId;}); if(!p) return;
+    M[p.id]=M[p.id]||{id:p.id,name:p.name,amt:0}; M[p.id].amt+=r.kind==='hoan'?-r.amount:r.amount; });
+  return Object.keys(M).map(function(k){return M[k];}).sort(function(a,b){return b.amt-a.amt;});
+}
+
 /* ----- Dữ liệu mẫu kế toán ----- */
 function seedAcct(S){
   S.acct = {
@@ -483,4 +602,4 @@ function seedAcct(S){
   return S;
 }
 
-if(typeof module!=='undefined'&&module.exports){ module.exports={BLOCKS:BLOCKS,STATUSES:STATUSES,PLANS:PLANS,BONUS_TYPES:BONUS_TYPES,PERMS:PERMS,allPerms:allPerms,seed:seed,seedAuth:seedAuth,userPerms:userPerms,visibleEnrollment:visibleEnrollment,addMonths:addMonths,daysBetween:daysBetween,prevMonth:prevMonth,makeInstallments:makeInstallments,netPaid:netPaid,grossPaid:grossPaid,enrollmentState:enrollmentState,commissions:commissions,policyFor:policyFor,lookup:lookup,proposeRank:proposeRank,rankRow:rankRow,pitTax:pitTax,payroll:payroll,ACCOUNTS:ACCOUNTS,VTYPES:VTYPES,REASONS:REASONS,PARTNER_KINDS:PARTNER_KINDS,COST_ACC:COST_ACC,BH_RATES:BH_RATES,SYS_SOURCES:SYS_SOURCES,monthEnd:monthEnd,acctOf:acctOf,isLeaf:isLeaf,accNature:accNature,partnerReq:partnerReq,isLocked:isLocked,partnerName:partnerName,nextNo:nextNo,voucherTotal:voucherTotal,autoVouchers:autoVouchers,allVouchers:allVouchers,postedLines:postedLines,balances:balances,accBalance:accBalance,accountBook:accountBook,partnerLedger:partnerLedger,negativeMoney:negativeMoney,revenueSchedule:revenueSchedule,buildAllocation:buildAllocation,buildPayrollVoucher:buildPayrollVoucher,buildSalaryPayment:buildSalaryPayment,buildClosing:buildClosing,putSystemVoucher:putSystemVoucher,sysVoucher:sysVoucher,incomeStatement:incomeStatement,seedAcct:seedAcct,periodActivity:periodActivity}; }
+if(typeof module!=='undefined'&&module.exports){ module.exports={TRANSITIONS:TRANSITIONS,QUIT_REASONS:QUIT_REASONS,AGING:AGING,statusEvents:statusEvents,studentStats:studentStats,receivableAging:receivableAging,upcomingDue:upcomingDue,debtBy:debtBy,financeTrend:financeTrend,expenseMix:expenseMix,collectedByProgram:collectedByProgram,BLOCKS:BLOCKS,STATUSES:STATUSES,PLANS:PLANS,BONUS_TYPES:BONUS_TYPES,PERMS:PERMS,allPerms:allPerms,seed:seed,seedAuth:seedAuth,userPerms:userPerms,visibleEnrollment:visibleEnrollment,addMonths:addMonths,daysBetween:daysBetween,prevMonth:prevMonth,makeInstallments:makeInstallments,netPaid:netPaid,grossPaid:grossPaid,enrollmentState:enrollmentState,commissions:commissions,policyFor:policyFor,lookup:lookup,proposeRank:proposeRank,rankRow:rankRow,pitTax:pitTax,payroll:payroll,ACCOUNTS:ACCOUNTS,VTYPES:VTYPES,REASONS:REASONS,PARTNER_KINDS:PARTNER_KINDS,COST_ACC:COST_ACC,BH_RATES:BH_RATES,SYS_SOURCES:SYS_SOURCES,monthEnd:monthEnd,acctOf:acctOf,isLeaf:isLeaf,accNature:accNature,partnerReq:partnerReq,isLocked:isLocked,partnerName:partnerName,nextNo:nextNo,voucherTotal:voucherTotal,autoVouchers:autoVouchers,allVouchers:allVouchers,postedLines:postedLines,balances:balances,accBalance:accBalance,accountBook:accountBook,partnerLedger:partnerLedger,negativeMoney:negativeMoney,revenueSchedule:revenueSchedule,buildAllocation:buildAllocation,buildPayrollVoucher:buildPayrollVoucher,buildSalaryPayment:buildSalaryPayment,buildClosing:buildClosing,putSystemVoucher:putSystemVoucher,sysVoucher:sysVoucher,incomeStatement:incomeStatement,seedAcct:seedAcct,periodActivity:periodActivity}; }
