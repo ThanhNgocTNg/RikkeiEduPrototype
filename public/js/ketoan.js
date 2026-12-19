@@ -53,7 +53,7 @@ P.taichinh = function () {
   var steps = closeSteps(m);
   return pageHead('Tài chính – Kế toán', 'Tổng quan tài chính', 'Số liệu đến hết ' + mlabel(m).toLowerCase() + ' · ' + lockInfo() + '. Học phí và bảng lương tự sinh chứng từ, kế toán không nhập lại.') +
     '<div class="kpis k3">' + kpi('Tiền mặt tại quỹ', mil(B['111'].close) + ' <small>triệu ₫</small>', 'cash', 'g', 'TK 111') + kpi('Tiền gửi ngân hàng', mil(B['112'].close) + ' <small>triệu ₫</small>', 'wallet', 'b', 'TK 112 · ' + A_().banks.length + ' tài khoản') +
-    kpi('Phải thu khách hàng', mil(B['131'].close) + ' <small>triệu ₫</small>', 'trend', '', 'TK 131 (doanh nghiệp)') + kpi('Phải trả nhà cung cấp', mil(-B['331'].close) + ' <small>triệu ₫</small>', 'alert', 'r', 'TK 331') +
+    kpi('Phải thu khách hàng', mil(B['131'].close) + ' <small>triệu ₫</small>', 'trend', '', 'TK 131 (doanh nghiệp)') + kpi('Phải trả nhà cung cấp', mil(-B['331'].close) + ' <small>triệu ₫</small>', 'alert', 'b', 'TK 331') +
     kpi('Học phí chờ phân bổ', mil(-B['3387'].close) + ' <small>triệu ₫</small>', 'layers', 'y', 'TK 3387 – đã thu, chưa dạy') + kpi('Lãi / lỗ từ đầu năm', '<span class="' + (is.c60 < 0 ? 'red' : 'grn') + '">' + mil(is.c60) + '</span> <small>triệu ₫</small>', 'table', is.c60 < 0 ? 'r' : 'g', 'Trước kết chuyển, tháng 1 → ' + (+m.slice(5))) + '</div>' +
     (can('kt.voucher') ? '<div class="card"><div class="ch"><h2>Bạn muốn làm gì?</h2><span class="small mut">Bấm vào một nghiệp vụ để lập chứng từ</span></div>' +
       '<div class="flows"><div><div class="sec">Quỹ tiền mặt</div>' + tile('PT', 'cash', 'Thu tiền mặt', 'Phiếu thu') + tile('PC', 'cash', 'Chi tiền mặt', 'Phiếu chi') + '</div>' +

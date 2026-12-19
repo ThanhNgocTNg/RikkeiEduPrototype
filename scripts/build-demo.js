@@ -30,6 +30,7 @@ const backend = `
   function save(S){ mem = S; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
   function loadDb(){ if(mem) return mem; try { var t = localStorage.getItem(KEY); if(t){ mem = JSON.parse(t); return mem; } } catch(e){} return null; }
   var S = loadDb();
+  if(S && S.settings && S.settings.brand === '#D7192D'){ S.settings.brand = '#0E7C66'; save(S); }
   if(!S || !S.acct){ S = D.seed(); S.settings.demoMode = true; S.users.forEach(function(u){ u.passwordHash = auth.hashPassword(DEMO_PASSWORD); u.mustChangePassword = false; }); save(S); }
   var uid = null; try { uid = sessionStorage.getItem('rk-demo-uid'); } catch(e){}
   function setUid(v){ uid = v; try { v ? sessionStorage.setItem('rk-demo-uid', v) : sessionStorage.removeItem('rk-demo-uid'); } catch(e){} }

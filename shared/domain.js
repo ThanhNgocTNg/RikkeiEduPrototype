@@ -119,7 +119,7 @@ function seed(){
   S.bonuses.push({id:'b1',name:'TOP xuất sắc tuyển sinh T11',type:BONUS_TYPES[0],month:'2026-11',status:'Đã duyệt',lines:[{empId:'e1',amount:2000000}]});
   S.bonuses.push({id:'b2',name:'Vượt KPI lớp JV2408',type:BONUS_TYPES[0],month:'2026-11',status:'Chờ duyệt',lines:[{empId:'e6',amount:1000000}]});
   S.penalties.push({id:'pn1',empId:'e5',month:'2026-11',amount:200000,reason:'Đi muộn 2 lần'});
-  S.settings.brand='#D7192D';
+  S.settings.brand='#0E7C66';
   seedAuth(S);
   seedAcct(S);
   return S;

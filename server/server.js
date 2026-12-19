@@ -32,6 +32,7 @@ if (!S.audit) S.audit = [];
 (function migrate() {
   let changed = false;
   if (S.roles.admin) { const all = D.allPerms(); if (all.some((k) => !S.roles.admin.perms.includes(k))) { S.roles.admin.perms = all; changed = true; } }
+  if (S.settings && S.settings.brand === '#D7192D') { S.settings.brand = '#0E7C66'; changed = true; } // v0.5.2: bỏ màu đỏ
   if (!S.acct) {
     const fresh = D.seedAuth({}).roles;
     ['bgd', 'ktt', 'kt'].forEach((r) => { if (S.roles[r]) fresh[r].perms.filter((k) => k.startsWith('kt.')).forEach((k) => { if (!S.roles[r].perms.includes(k)) S.roles[r].perms.push(k); }); });
