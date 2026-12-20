@@ -170,3 +170,15 @@ test('chấm dứt hợp đồng: quyết toán còn phải thu / phải hoàn, 
   assert.deepStrictEqual(D.TRANSITIONS['Chấm dứt HĐ'], []);
   const ss = D.studentStats(S, '2026-12-20', ['2026-12']); assert.strictEqual(ss.term.length, 1);
 });
+
+test('phân quyền theo phòng ban: trưởng phòng chỉ thấy phòng mình, kế toán trưởng thấy hết', () => {
+  const S = D.seed(), R = S.roles, has = (r, k) => R[r].perms.includes(k);
+  const views = D.allPerms().filter((k) => /\.view$/.test(k));
+  views.forEach((k) => assert.ok(has('ktt', k), 'kế toán trưởng phải xem được ' + k));
+  ['dash.view', 'hv.view', 'hh.view', 'kt.view', 'kt.report'].forEach((k) => assert.ok(!has('hcns', k), 'HCNS không thấy ' + k));
+  ['ns.view', 'bl.view', 'kt.view', 'hc.view', 'cc.view'].forEach((k) => assert.ok(!has('tpkd', k), 'Kinh doanh không thấy ' + k));
+  ['ns.view', 'bl.view', 'kt.view', 'hc.view', 'hh.view', 'dash.view'].forEach((k) => assert.ok(!has('tpdt', k), 'Đào tạo không thấy ' + k));
+  assert.deepStrictEqual(D.scopeBlocks(S.users.find((u) => u.id === 'u10')), ['dt', 'tg']);
+  const old = JSON.parse(JSON.stringify(S)); delete old.migr; delete old.roles.tpkd; old.roles.hcns.perms.push('dash.view', 'hh.all');
+  assert.ok(D.migrateRoles(old)); assert.ok(old.roles.tpkd && !old.roles.hcns.perms.includes('dash.view')); assert.ok(!D.migrateRoles(old));
+});

@@ -240,3 +240,14 @@ test('chấm dứt HĐ: bắt buộc lý do, lưu quyết toán, không đổi l
   assert.strictEqual(e2.term.keep, 5500000); assert.strictEqual(e2.status, 'Chấm dứt HĐ');
   assert.strictEqual((await call(kt, 'status', { id: en.id, status: 'Đang học', reason: 'x' })).status, 400);
 });
+
+test('trưởng phòng HCNS: không nhận dữ liệu học viên / kế toán nhưng bảng lương vẫn đủ hoa hồng P2', async () => {
+  const ck = await login('ha.dt@rikkei.edu.vn');
+  const { state } = await (await fetch(base + '/api/state', { headers: { Cookie: ck } })).json();
+  assert.strictEqual(state.acct, undefined); assert.strictEqual(state.enrollments.length, 0);
+  const admin = await login('admin@rikkei.edu.vn'), full = (await (await fetch(base + '/api/state', { headers: { Cookie: admin } })).json()).state;
+  assert.strictEqual(D.payroll(state, '2026-10').tot.p2, D.payroll(full, '2026-10').tot.p2);
+  const td = await login('toan.pd@rikkei.edu.vn');
+  assert.strictEqual((await call(td, 'rankSet', { month: '2026-12', empId: 'e8', field: 'kpi', value: 95 })).status, 200, 'trợ giảng thuộc phạm vi Đào tạo');
+  assert.strictEqual((await call(td, 'rankSet', { month: '2026-12', empId: 'e1', field: 'kpi', value: 95 })).status, 403);
+});

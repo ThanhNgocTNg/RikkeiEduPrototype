@@ -18,6 +18,7 @@ function viewFor(S, me) {
     out.receipts = S.receipts.filter((r) => ens.has(r.enrollmentId));
     out.students = S.students.filter((s) => sts.has(s.id));
   }
+  if (p['bl.view'] && !p['hv.all']) out.comPre = D.commissions(S); // P2 hoa hồng trong bảng lương đúng dù không được xem học viên
   const hr = p['bl.view'] || p['ns.view'] || p['ph.view'] || p['p3.view'] || p['cc.view'];
   if (!hr) { out.rankings = {}; out.bonuses = []; out.penalties = []; out.policies = []; }
   if (!p['bl.view'] && !p['ns.view']) out.employees = S.employees.map((e) => ({ id: e.id, name: e.name, block: e.block, dept: e.dept, defaultRank: e.defaultRank }));

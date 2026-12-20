@@ -1,7 +1,7 @@
 {
   "app": "Rikkei Education – Quản trị nội bộ",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "stage": "Prototype · GĐ0–GĐ3 + lõi GĐ4 · bắt đầu sản phẩm hóa",
-  "stageDetail": "GĐ0 Nền tảng ✔ · GĐ1 Học viên & học phí ✔ (hệ đào tạo tùy chỉnh, nhập học viên từ LMS / Lark Base / Excel, bảo lưu, thôi học, chấm dứt hợp đồng có thanh lý) · GĐ2 Nhân sự & lương 3P ✔ · GĐ3 Hành chính ✔ · GĐ4 Kế toán 🟡 (nhập sổ từ MISA + đối chiếu học phí, hoặc lập chứng từ trực tiếp theo kiểu MISA; dashboard tài chính)",
+  "stageDetail": "GĐ0 Nền tảng ✔ (phân quyền theo phòng ban: trưởng phòng chỉ thấy phòng mình, kế toán trưởng thấy hết) · GĐ1 Học viên & học phí ✔ (hệ đào tạo tùy chỉnh, nhập học viên từ LMS / Lark Base / Excel, bảo lưu, thôi học, chấm dứt hợp đồng có thanh lý) · GĐ2 Nhân sự & lương 3P ✔ · GĐ3 Hành chính ✔ · GĐ4 Kế toán 🟡 (nhập sổ từ MISA + đối chiếu học phí, hoặc lập chứng từ trực tiếp theo kiểu MISA; dashboard tài chính)",
   "updated": "2026-12-20"
 }

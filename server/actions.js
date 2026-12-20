@@ -170,7 +170,7 @@ A.rankSet = (c, f) => {
   c.need('ph.edit');
   const S = c.S; if (!MONTH.test(f.month)) throw bad('Kỳ không hợp lệ.');
   const e = byId(S.employees, f.empId); if (!e) throw bad('Nhân sự không tồn tại.');
-  if (c.me.blockScope && !c.perms['ns.view'] && e.block !== c.me.blockScope) throw new HttpError(403, 'Bạn chỉ được phân hạng khối ' + D.BLOCKS[c.me.blockScope] + '.');
+  const sc = D.scopeBlocks(c.me); if (sc.length && !c.perms['ns.view'] && !sc.includes(e.block)) throw new HttpError(403, 'Bạn chỉ được phân hạng khối ' + sc.map((k) => D.BLOCKS[k]).join(', ') + '.');
   S.rankings[f.month] = S.rankings[f.month] || { locked: false, rows: {} };
   if (S.rankings[f.month].locked) throw bad('Phân hạng kỳ này đã chốt.');
   const row = S.rankings[f.month].rows[e.id] = S.rankings[f.month].rows[e.id] || {};
@@ -417,7 +417,7 @@ A.userSave = (c, f) => {
   if (f.id && (u.roles || []).includes('admin') && !roles.includes('admin') && activeAdmins(S) < 2) throw bad('Phải còn ít nhất 1 Quản trị viên.');
   if (!f.id && !f.password) throw bad('Đặt mật khẩu cho tài khoản mới.');
   if (f.password) { if (String(f.password).length < 8) throw bad('Mật khẩu tối thiểu 8 ký tự.'); u.passwordHash = hashPassword(f.password); u.mustChangePassword = true; destroyUserSessions(u.id); }
-  Object.assign(u, { name: str(f.name, 120) || email, email, roles, empId: f.empId || '', blockScope: D.BLOCKS[f.blockScope] ? f.blockScope : '' });
+  Object.assign(u, { name: str(f.name, 120) || email, email, roles, empId: f.empId || '', blockScope: D.SCOPE_OPTS.some((o) => o[0] === f.blockScope) ? f.blockScope : '' });
   if (!f.id) S.users.push(u);
   c.audit((f.id ? 'Sửa' : 'Tạo') + ' tài khoản ' + email + ' · vai trò: ' + roles.map((r) => S.roles[r].name).join(', ') + (f.password ? ' · đặt lại mật khẩu' : ''));
   return { msg: 'Đã lưu tài khoản' };

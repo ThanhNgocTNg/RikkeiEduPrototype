@@ -31,6 +31,7 @@ const backend = `
   function loadDb(){ if(mem) return mem; try { var t = localStorage.getItem(KEY); if(t){ mem = JSON.parse(t); return mem; } } catch(e){} return null; }
   var S = loadDb();
   if(S && S.settings && S.settings.brand === '#D7192D'){ S.settings.brand = '#0E7C66'; save(S); }
+  if(S && S.roles && D.migrateRoles(S)){ var fu=D.seed().users.find(function(u){ return u.id==='u10'; }); if(fu && !S.users.some(function(u){ return u.email===fu.email; })){ fu.passwordHash='demo:'+DEMO_PASSWORD; fu.mustChangePassword=false; S.users.push(fu); } save(S); }
   if(S && D.ensureCatalog(S)){ ['admin','ktt','kt'].forEach(function(r){ if(S.roles[r] && S.roles[r].perms.indexOf('hv.import')<0) S.roles[r].perms.push('hv.import'); }); save(S); }
   if(!S || !S.acct){ S = D.seed(); S.settings.demoMode = true; S.users.forEach(function(u){ u.passwordHash = auth.hashPassword(DEMO_PASSWORD); u.mustChangePassword = false; }); save(S); }
   var uid = null; try { uid = sessionStorage.getItem('rk-demo-uid'); } catch(e){}

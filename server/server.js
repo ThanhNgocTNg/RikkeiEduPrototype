@@ -52,6 +52,7 @@ if (!S.audit) S.audit = [];
     if (S.acct) { const O = D.hcOpening(S, S.acct.start); let tot = 0; Object.keys(O).forEach((k) => { S.acct.opening[k] = (S.acct.opening[k] || 0) + O[k]; tot += O[k]; }); S.acct.opening['4111'] = (S.acct.opening['4111'] || 0) - tot; S.hc.assets.forEach((a) => { if (a.buyDate >= S.acct.start) a.inBooks = false; }); }
     changed = true; console.log('Đã nâng cấp dữ liệu: thêm phân hệ Hành chính, hệ đào tạo dài hạn / ngắn hạn (v0.7.0).');
   }
+  if (D.migrateRoles(S)) { changed = true; console.log('Đã nâng cấp phân quyền: trưởng phòng chỉ thấy chức năng phòng mình (v0.10.0).'); }
   if (D.ensureCatalog(S)) {
     ['admin', 'ktt', 'kt'].forEach((r) => { if (S.roles[r] && !S.roles[r].perms.includes('hv.import')) S.roles[r].perms.push('hv.import'); });
     changed = true; console.log('Đã nâng cấp dữ liệu: danh mục hệ đào tạo tùy chỉnh, kết nối dữ liệu học viên (v0.8.0).');

@@ -168,11 +168,13 @@ function seedAuth(S){
   S.roles = {
     admin:{name:'Quản trị viên',locked:true,desc:'Toàn quyền, quản lý tài khoản',perms:allPerms()},
     bgd:{name:'Ban giám đốc',desc:'Xem toàn bộ, duyệt hoa hồng, P3, phân hạng, cơ chế lương',perms:['dash.view','hv.view','hv.all','hh.view','hh.all','hh.approve','ns.view','ph.view','ph.lock','bl.view','bl.export','p3.view','p3.approve','cc.view','cc.activate','sys.audit','kt.view','kt.report','hc.view','hc.request','hc.approve3']},
-    ktt:{name:'Kế toán trưởng',desc:'Học phí, hoa hồng, ghi sổ, cuối kỳ, khóa sổ kế toán',perms:['dash.view','hv.view','hv.all','hv.enroll','hv.receipt','hv.status','hv.refund','ct.edit','hh.view','hh.all','hh.approve','bl.view','bl.export','p3.view','cc.view','sys.settings','sys.audit','kt.view','kt.voucher','kt.post','kt.close','kt.lock','kt.report','kt.catalog','hc.view','hc.request','hc.approve1','hv.import']},
+    ktt:{name:'Kế toán trưởng',desc:'Xem toàn bộ các phòng ban; học phí, hoa hồng, ghi sổ, cuối kỳ, khóa sổ kế toán',perms:['ns.view','ph.view','dash.view','hv.view','hv.all','hv.enroll','hv.receipt','hv.status','hv.refund','ct.edit','hh.view','hh.all','hh.approve','bl.view','bl.export','p3.view','cc.view','sys.settings','sys.audit','kt.view','kt.voucher','kt.post','kt.close','kt.lock','kt.report','kt.catalog','hc.view','hc.request','hc.approve1','hv.import']},
     kt:{name:'Kế toán viên',desc:'Ghi danh, thu tiền, lập chứng từ thu chi (chưa ghi sổ)',perms:['hv.view','hv.all','hv.enroll','hv.receipt','hv.status','hh.view','hh.all','kt.view','kt.voucher','kt.report','hc.request','hv.import']},
-    hcns:{name:'Trưởng phòng HCNS',desc:'Nhân sự, phân hạng, bảng lương, soạn cơ chế lương',perms:['dash.view','ns.view','ns.edit','ph.view','ph.edit','ph.lock','bl.view','bl.export','p3.view','p3.create','cc.view','cc.edit','hh.view','hh.all','hc.view','hc.request','hc.asset','hc.stock','hc.room','hc.contract','hc.buy','hc.approve1','hc.approve2']},
+    hcns:{name:'Trưởng phòng HCNS',desc:'Phòng Hành chính Nhân sự: nhân sự, phân hạng, bảng lương, cơ chế lương, tài sản, kho, phòng, mua sắm',perms:['ns.view','ns.edit','ph.view','ph.edit','ph.lock','bl.view','bl.export','p3.view','p3.create','cc.view','cc.edit','hc.view','hc.request','hc.asset','hc.stock','hc.room','hc.contract','hc.buy','hc.approve1','hc.approve2']},
     cb:{name:'Chuyên viên C&B',desc:'Hồ sơ, KPI, bảng lương (không chốt, không duyệt)',perms:['ns.view','ns.edit','ph.view','ph.edit','bl.view','p3.view','p3.create','cc.view','hc.request']},
-    tk:{name:'Trưởng khối',desc:'Nhập KPI, điều chỉnh hạng; duyệt đề nghị cấp phát, đề xuất mua cấp 1',perms:['ph.view','ph.edit','hc.request','hc.approve1']},
+    tpkd:{name:'Trưởng phòng Tuyển sinh – Kinh doanh',desc:'Phòng Kinh doanh: học viên, ghi danh, công nợ học phí, hoa hồng tư vấn, KPI khối Kinh doanh',perms:['dash.view','hv.view','hv.all','hv.enroll','hv.status','hv.import','hh.view','hh.all','ph.view','ph.edit','hc.request','hc.approve1']},
+    tpdt:{name:'Trưởng phòng Đào tạo',desc:'Phòng Đào tạo: hệ đào tạo, chương trình, lớp, tình trạng học viên, dữ liệu LMS, KPI khối Đào tạo / Trợ giảng',perms:['hv.view','hv.all','hv.status','ct.edit','hv.import','ph.view','ph.edit','hc.request','hc.approve1']},
+    tk:{name:'Trưởng bộ phận khác',desc:'Marketing, bộ phận khác: nhập KPI, điều chỉnh hạng khối mình; duyệt đề nghị cấp phát, đề xuất mua cấp 1',perms:['ph.view','ph.edit','hc.request','hc.approve1']},
     hc:{name:'Chuyên viên hành chính',desc:'Tài sản, kho văn phòng phẩm, phòng học, hợp đồng dịch vụ, mua sắm',perms:['hc.view','hc.request','hc.asset','hc.stock','hc.room','hc.contract','hc.buy']},
     tvv:{name:'Tư vấn viên',desc:'Chỉ học viên mình tư vấn: ghi danh, xem công nợ, hoa hồng của mình',perms:['hv.view','hv.enroll','hh.view','hc.request']}
   };
@@ -182,15 +184,30 @@ function seedAuth(S){
     {id:'u3',name:'Nguyễn Văn Long',email:'long.nv@rikkei.edu.vn',roles:['ktt'],empId:'e11',active:true},
     {id:'u4',name:'Kim Oanh',email:'oanh.k@rikkei.edu.vn',roles:['kt'],empId:'',active:true},
     {id:'u5',name:'Đỗ Thu Hà',email:'ha.dt@rikkei.edu.vn',roles:['hcns'],empId:'e12',active:true},
-    {id:'u6',name:'Trần Quốc Bảo',email:'bao.tq@rikkei.edu.vn',roles:['tvv','tk'],empId:'e1',blockScope:'kd',active:true},
+    {id:'u6',name:'Trần Quốc Bảo',email:'bao.tq@rikkei.edu.vn',roles:['tvv','tpkd'],empId:'e1',blockScope:'kd',active:true},
     {id:'u7',name:'Trần Thị Mai',email:'mai.tt@rikkei.edu.vn',roles:['tvv'],empId:'e2',active:true},
     {id:'u8',name:'Nguyễn Thu Trang',email:'trang.nt@rikkei.edu.vn',roles:['tvv'],empId:'e3',active:true},
-    {id:'u9',name:'Phạm Thu Hằng',email:'hang.pt@rikkei.edu.vn',roles:['hc'],empId:'',active:true}
+    {id:'u9',name:'Phạm Thu Hằng',email:'hang.pt@rikkei.edu.vn',roles:['hc'],empId:'',active:true},
+    {id:'u10',name:'Phạm Đức Toàn',email:'toan.pd@rikkei.edu.vn',roles:['tpdt'],empId:'e6',blockScope:'dt,tg',active:true}
   ];
   S.audit = [];
   return S;
 }
 function userPerms(S, u){ var p={}; if(!u) return p; (u.roles||[]).forEach(function(r){ var R=S.roles[r]; if(R) R.perms.forEach(function(k){ p[k]=true; }); }); return p; }
+/* v0.10: mỗi trưởng phòng chỉ thấy chức năng phòng mình, kế toán trưởng thấy hết. Nâng cấp dữ liệu cũ một lần. */
+function migrateRoles(S){
+  S.migr=S.migr||{}; if(S.migr.roles010) return false;
+  var fresh=seedAuth({}).roles;
+  ['tpkd','tpdt'].forEach(function(r){ if(!S.roles[r]) S.roles[r]=fresh[r]; });
+  if(S.roles.tk){ S.roles.tk.name=fresh.tk.name; S.roles.tk.desc=fresh.tk.desc; }
+  if(S.roles.hcns){ S.roles.hcns.perms=S.roles.hcns.perms.filter(function(k){ return ['dash.view','hh.view','hh.all'].indexOf(k)<0; }); S.roles.hcns.desc=fresh.hcns.desc; }
+  if(S.roles.ktt){ ['ns.view','ph.view'].forEach(function(k){ if(S.roles.ktt.perms.indexOf(k)<0) S.roles.ktt.perms.push(k); }); S.roles.ktt.desc=fresh.ktt.desc; }
+  S.users.forEach(function(u){ if(u.email==='bao.tq@rikkei.edu.vn' && u.roles.indexOf('tk')>=0) u.roles=u.roles.map(function(r){ return r==='tk'?'tpkd':r; }); });
+  S.migr.roles010=true; return true;
+}
+/* Phạm vi khối của trưởng bộ phận: 'kd' hoặc nhiều khối 'dt,tg' */
+function scopeBlocks(u){ return u && u.blockScope ? String(u.blockScope).split(',').filter(function(k){ return BLOCKS[k]; }) : []; }
+var SCOPE_OPTS = [['kd','Kinh doanh'],['dt,tg','Đào tạo + Trợ giảng'],['dt','Đào tạo'],['tg','Trợ giảng'],['mkt','PR – Marketing'],['bo','BO / Vận hành & hỗ trợ']];
 function visibleEnrollment(S, u, en){ var p=userPerms(S,u); if(p['hv.all']) return true; return !!u.empId && en.consultants.some(function(c){ return c.empId===u.empId; }); }
 
 function addMonths(d, n){ var y=+d.slice(0,4), m=+d.slice(5,7)-1+n, day=+d.slice(8,10); y+=Math.floor(m/12); m=((m%12)+12)%12; var last=new Date(Date.UTC(y,m+1,0)).getUTCDate(); return y+'-'+String(m+1).padStart(2,'0')+'-'+String(Math.min(day,last)).padStart(2,'0'); }
@@ -294,6 +311,7 @@ function seed(){
   seedHC(S);
   seedAcct(S);
   ensureCatalog(S);
+  S.migr={roles010:true};
   return S;
 }
 
@@ -394,6 +412,7 @@ function debtBy(S, today, key, filter){
 
 /* ----- Hoa hồng (P2 khối Kinh doanh) ----- */
 function commissions(S){
+  if(S.comPre) return S.comPre; // bản đã tính sẵn ở máy chủ cho người xem bảng lương mà không được xem học viên
   var out=[], rate=S.settings.commissionRate/100;
   S.receipts.forEach(function(r){
     var en=S.enrollments.find(function(e){return e.id===r.enrollmentId;}); if(!en) return;
@@ -1150,4 +1169,4 @@ function seedAcct(S){
   return S;
 }
 
-if(typeof module!=='undefined'&&module.exports){ module.exports={ASSET_STATUS:ASSET_STATUS,ASSET_GROUPS:ASSET_GROUPS,ROOM_TYPES:ROOM_TYPES,CONTRACT_TYPES:CONTRACT_TYPES,INCIDENT_STATUS:INCIDENT_STATUS,PURCHASE_KINDS:PURCHASE_KINDS,DOW:DOW,APPROVER:APPROVER,ym:ym,monthsBetween:monthsBetween,hcNo:hcNo,hcRoom:hcRoom,hcItem:hcItem,isTscd:isTscd,depStart:depStart,depMonthly:depMonthly,depTo:depTo,depInMonth:depInMonth,assetBook:assetBook,depSchedule:depSchedule,assetAcc:assetAcc,hcCostAcc:hcCostAcc,deptBlock:deptBlock,avgPrice:avgPrice,stock:stock,lowStock:lowStock,issueValue:issueValue,nxt:nxt,deptUsage:deptUsage,purchaseTotal:purchaseTotal,approvalLevels:approvalLevels,contractNext:contractNext,contractAlerts:contractAlerts,addDaysISO:addDaysISO,maintDue:maintDue,classSessions:classSessions,roomEvents:roomEvents,overlaps:overlaps,bookingConflicts:bookingConflicts,auditResult:auditResult,buildHcVoucher:buildHcVoucher,purchaseVoucher:purchaseVoucher,contractVoucher:contractVoucher,hcCosts:hcCosts,seedHC:seedHC,hcOpening:hcOpening,TERM_REASONS:TERM_REASONS,TERM_BY:TERM_BY,termSuggest:termSuggest,misaMode:misaMode,parseGrid:parseGrid,parseMoney:parseMoney,misaHeader:misaHeader,misaAcc:misaAcc,misaVType:misaVType,misaPartner:misaPartner,misaPlan:misaPlan,misaRecon:misaRecon,misaSample:misaSample,HE:HE,HE_DESC:HE_DESC,HE_SEED:HE_SEED,heList:heList,heOf:heOf,classHe:classHe,ensureCatalog:ensureCatalog,INT_FIELDS:INT_FIELDS,INT_KINDS:INT_KINDS,INT_SOURCES_SEED:INT_SOURCES_SEED,guessMap:guessMap,parseTable:parseTable,flatVal:flatVal,normPhone:normPhone,normDate:normDate,normalizeRows:normalizeRows,findStudent:findStudent,importPlan:importPlan,lmsInactive:lmsInactive,demoPull:demoPull,PROGRAM_GROUPS:PROGRAM_GROUPS,PROGRAMS_SEED:PROGRAMS_SEED,programHe:programHe,TRANSITIONS:TRANSITIONS,QUIT_REASONS:QUIT_REASONS,AGING:AGING,statusEvents:statusEvents,studentStats:studentStats,receivableAging:receivableAging,upcomingDue:upcomingDue,debtBy:debtBy,financeTrend:financeTrend,expenseMix:expenseMix,collectedByProgram:collectedByProgram,BLOCKS:BLOCKS,STATUSES:STATUSES,PLANS:PLANS,BONUS_TYPES:BONUS_TYPES,PERMS:PERMS,allPerms:allPerms,seed:seed,seedAuth:seedAuth,userPerms:userPerms,visibleEnrollment:visibleEnrollment,addMonths:addMonths,daysBetween:daysBetween,prevMonth:prevMonth,makeInstallments:makeInstallments,netPaid:netPaid,grossPaid:grossPaid,enrollmentState:enrollmentState,commissions:commissions,policyFor:policyFor,lookup:lookup,proposeRank:proposeRank,rankRow:rankRow,pitTax:pitTax,payroll:payroll,ACCOUNTS:ACCOUNTS,VTYPES:VTYPES,REASONS:REASONS,PARTNER_KINDS:PARTNER_KINDS,COST_ACC:COST_ACC,BH_RATES:BH_RATES,SYS_SOURCES:SYS_SOURCES,monthEnd:monthEnd,acctOf:acctOf,isLeaf:isLeaf,accNature:accNature,partnerReq:partnerReq,isLocked:isLocked,partnerName:partnerName,nextNo:nextNo,voucherTotal:voucherTotal,autoVouchers:autoVouchers,allVouchers:allVouchers,postedLines:postedLines,balances:balances,accBalance:accBalance,accountBook:accountBook,partnerLedger:partnerLedger,negativeMoney:negativeMoney,revenueSchedule:revenueSchedule,buildAllocation:buildAllocation,buildPayrollVoucher:buildPayrollVoucher,buildSalaryPayment:buildSalaryPayment,buildClosing:buildClosing,putSystemVoucher:putSystemVoucher,sysVoucher:sysVoucher,incomeStatement:incomeStatement,seedAcct:seedAcct,periodActivity:periodActivity}; }
+if(typeof module!=='undefined'&&module.exports){ module.exports={ASSET_STATUS:ASSET_STATUS,ASSET_GROUPS:ASSET_GROUPS,ROOM_TYPES:ROOM_TYPES,CONTRACT_TYPES:CONTRACT_TYPES,INCIDENT_STATUS:INCIDENT_STATUS,PURCHASE_KINDS:PURCHASE_KINDS,DOW:DOW,APPROVER:APPROVER,ym:ym,monthsBetween:monthsBetween,hcNo:hcNo,hcRoom:hcRoom,hcItem:hcItem,isTscd:isTscd,depStart:depStart,depMonthly:depMonthly,depTo:depTo,depInMonth:depInMonth,assetBook:assetBook,depSchedule:depSchedule,assetAcc:assetAcc,hcCostAcc:hcCostAcc,deptBlock:deptBlock,avgPrice:avgPrice,stock:stock,lowStock:lowStock,issueValue:issueValue,nxt:nxt,deptUsage:deptUsage,purchaseTotal:purchaseTotal,approvalLevels:approvalLevels,contractNext:contractNext,contractAlerts:contractAlerts,addDaysISO:addDaysISO,maintDue:maintDue,classSessions:classSessions,roomEvents:roomEvents,overlaps:overlaps,bookingConflicts:bookingConflicts,auditResult:auditResult,buildHcVoucher:buildHcVoucher,purchaseVoucher:purchaseVoucher,contractVoucher:contractVoucher,hcCosts:hcCosts,seedHC:seedHC,hcOpening:hcOpening,scopeBlocks:scopeBlocks,migrateRoles:migrateRoles,SCOPE_OPTS:SCOPE_OPTS,TERM_REASONS:TERM_REASONS,TERM_BY:TERM_BY,termSuggest:termSuggest,misaMode:misaMode,parseGrid:parseGrid,parseMoney:parseMoney,misaHeader:misaHeader,misaAcc:misaAcc,misaVType:misaVType,misaPartner:misaPartner,misaPlan:misaPlan,misaRecon:misaRecon,misaSample:misaSample,HE:HE,HE_DESC:HE_DESC,HE_SEED:HE_SEED,heList:heList,heOf:heOf,classHe:classHe,ensureCatalog:ensureCatalog,INT_FIELDS:INT_FIELDS,INT_KINDS:INT_KINDS,INT_SOURCES_SEED:INT_SOURCES_SEED,guessMap:guessMap,parseTable:parseTable,flatVal:flatVal,normPhone:normPhone,normDate:normDate,normalizeRows:normalizeRows,findStudent:findStudent,importPlan:importPlan,lmsInactive:lmsInactive,demoPull:demoPull,PROGRAM_GROUPS:PROGRAM_GROUPS,PROGRAMS_SEED:PROGRAMS_SEED,programHe:programHe,TRANSITIONS:TRANSITIONS,QUIT_REASONS:QUIT_REASONS,AGING:AGING,statusEvents:statusEvents,studentStats:studentStats,receivableAging:receivableAging,upcomingDue:upcomingDue,debtBy:debtBy,financeTrend:financeTrend,expenseMix:expenseMix,collectedByProgram:collectedByProgram,BLOCKS:BLOCKS,STATUSES:STATUSES,PLANS:PLANS,BONUS_TYPES:BONUS_TYPES,PERMS:PERMS,allPerms:allPerms,seed:seed,seedAuth:seedAuth,userPerms:userPerms,visibleEnrollment:visibleEnrollment,addMonths:addMonths,daysBetween:daysBetween,prevMonth:prevMonth,makeInstallments:makeInstallments,netPaid:netPaid,grossPaid:grossPaid,enrollmentState:enrollmentState,commissions:commissions,policyFor:policyFor,lookup:lookup,proposeRank:proposeRank,rankRow:rankRow,pitTax:pitTax,payroll:payroll,ACCOUNTS:ACCOUNTS,VTYPES:VTYPES,REASONS:REASONS,PARTNER_KINDS:PARTNER_KINDS,COST_ACC:COST_ACC,BH_RATES:BH_RATES,SYS_SOURCES:SYS_SOURCES,monthEnd:monthEnd,acctOf:acctOf,isLeaf:isLeaf,accNature:accNature,partnerReq:partnerReq,isLocked:isLocked,partnerName:partnerName,nextNo:nextNo,voucherTotal:voucherTotal,autoVouchers:autoVouchers,allVouchers:allVouchers,postedLines:postedLines,balances:balances,accBalance:accBalance,accountBook:accountBook,partnerLedger:partnerLedger,negativeMoney:negativeMoney,revenueSchedule:revenueSchedule,buildAllocation:buildAllocation,buildPayrollVoucher:buildPayrollVoucher,buildSalaryPayment:buildSalaryPayment,buildClosing:buildClosing,putSystemVoucher:putSystemVoucher,sysVoucher:sysVoucher,incomeStatement:incomeStatement,seedAcct:seedAcct,periodActivity:periodActivity}; }
