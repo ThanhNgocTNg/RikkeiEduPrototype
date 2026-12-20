@@ -32,7 +32,7 @@ function money(n, cls) { return '<span class="' + (cls || '') + '">' + fmt(n) + 
 function vTable(list, empty) {
   return '<div class="tw"><table><thead><tr><th>Ngày hạch toán</th><th>Số chứng từ</th><th>Loại</th><th>Diễn giải</th><th>Đối tượng</th><th class="r">Số tiền</th><th>Trạng thái</th><th></th></tr></thead><tbody>' +
     (list.map(function (v) {
-      return '<tr><td>' + v.date + '</td><td class="mono"><a href="#" data-act="kView" data-id="' + v.id + '">' + esc(v.no || '(chưa đánh số)') + '</a></td><td>' + esc(VTYPES[v.type].short) + '<div>' + srcTag(v) + '</div></td><td style="white-space:normal;max-width:360px">' + esc(v.desc) + '</td><td>' + pTxt(v.p) + '</td><td class="r"><b>' + fmt(voucherTotal(v)) + '</b></td><td>' + statusTag(v) + '</td><td class="r"><button class="btn s" data-act="kView" data-id="' + v.id + '">Xem</button></td></tr>';
+      return '<tr><td>' + v.date + '</td><td class="mono"><a href="#" data-act="kView" data-id="' + v.id + '">' + esc(v.no || '(chưa đánh số)') + '</a></td><td>' + esc(VTYPES[v.type].short) + '<div>' + srcTag(v) + '</div></td><td style="white-space:normal;max-width:360px">' + esc(v.desc) + '</td><td>' + (v.p ? pTxt(v.p) : v.pName ? esc(v.pName) : pTxt(null)) + '</td><td class="r"><b>' + fmt(voucherTotal(v)) + '</b></td><td>' + statusTag(v) + '</td><td class="r"><button class="btn s" data-act="kView" data-id="' + v.id + '">Xem</button></td></tr>';
     }).join('') || '<tr><td colspan="8" class="empty">' + (empty || 'Chưa có chứng từ.') + '</td></tr>') + '</tbody></table></div>';
 }
 /* ---------- Sổ quỹ / sổ tiền gửi ---------- */
@@ -55,7 +55,8 @@ P.taichinh = function () {
     '<div class="kpis k3">' + kpi('Tiền mặt tại quỹ', mil(B['111'].close) + ' <small>triệu ₫</small>', 'cash', 'g', 'TK 111') + kpi('Tiền gửi ngân hàng', mil(B['112'].close) + ' <small>triệu ₫</small>', 'wallet', 'b', 'TK 112 · ' + A_().banks.length + ' tài khoản') +
     kpi('Phải thu khách hàng', mil(B['131'].close) + ' <small>triệu ₫</small>', 'trend', '', 'TK 131 (doanh nghiệp)') + kpi('Phải trả nhà cung cấp', mil(-B['331'].close) + ' <small>triệu ₫</small>', 'alert', 'b', 'TK 331') +
     kpi('Học phí chờ phân bổ', mil(-B['3387'].close) + ' <small>triệu ₫</small>', 'layers', 'y', 'TK 3387 – đã thu, chưa dạy') + kpi('Lãi / lỗ từ đầu năm', '<span class="' + (is.c60 < 0 ? 'red' : 'grn') + '">' + mil(is.c60) + '</span> <small>triệu ₫</small>', 'table', is.c60 < 0 ? 'r' : 'g', 'Trước kết chuyển, tháng 1 → ' + (+m.slice(5))) + '</div>' +
-    (can('kt.voucher') ? '<div class="card"><div class="ch"><h2>Bạn muốn làm gì?</h2><span class="small mut">Bấm vào một nghiệp vụ để lập chứng từ</span></div>' +
+    (misaMonth(m) ? note('g', 'Từ ' + A_().misa.from + ' kế toán <b>nhập liệu trên MISA</b>, hệ thống nhận sổ từ MISA và đối chiếu với học phí. <a href="#/misa">Nhập dữ liệu MISA →</a>', 'info') : '') +
+    (can('kt.voucher') && !misaMonth(m) ? '<div class="card"><div class="ch"><h2>Bạn muốn làm gì?</h2><span class="small mut">Bấm vào một nghiệp vụ để lập chứng từ</span></div>' +
       '<div class="flows"><div><div class="sec">Quỹ tiền mặt</div>' + tile('PT', 'cash', 'Thu tiền mặt', 'Phiếu thu') + tile('PC', 'cash', 'Chi tiền mặt', 'Phiếu chi') + '</div>' +
       '<div><div class="sec">Ngân hàng</div>' + tile('NTTK', 'wallet', 'Thu tiền gửi', 'Báo có') + tile('UNC', 'wallet', 'Chi tiền gửi', 'Ủy nhiệm chi') + tile('CTNB', 'arrow', 'Chuyển tiền nội bộ', 'Giữa các tài khoản') + '</div>' +
       '<div><div class="sec">Mua bán</div>' + tile('MDV', 'box', 'Mua dịch vụ', 'Thuê nhà, quảng cáo…') + tile('BDV', 'trend', 'Bán dịch vụ', 'Đào tạo doanh nghiệp') + '</div>' +
@@ -108,7 +109,15 @@ P.muaban = function () {
 };
 
 /* ========== Tổng hợp & cuối kỳ ========== */
+function misaMonth(m) { return misaMode(S) && mEnd(m) >= A_().misa.from; }
 function closeSteps(m) {
+  if (misaMonth(m)) {
+    var nv = A_().vouchers.filter(function (v) { return v.source === 'misa' && v.date.slice(0, 7) === m; }).length, rc = misaRecon(S, m), lk = isLocked(S, mEnd(m));
+    return [
+      { k: 'misa', t: 'Nhập sổ nhật ký chung tháng này từ MISA', d: nv ? 'Đã có ' + nv + ' chứng từ từ MISA' : 'Xuất Sổ nhật ký chung trên MISA rồi dán vào trang Nhập từ MISA', done: !!nv, href: '#/misa' },
+      { k: 'recon', t: 'Đối chiếu học phí với MISA', d: !nv ? 'Chờ nhập dữ liệu MISA' : rc.ok ? 'Khớp: ' + fmt(rc.sys) + ' ₫' : 'Lệch ' + fmt(rc.diff) + ' ₫ · ' + rc.onlySys.length + ' phiếu chỉ có trên hệ thống, ' + rc.onlyMisa.length + ' bút toán chỉ có trên MISA', done: nv && rc.ok, href: '#/misa' },
+      { k: 'lock', t: 'Khóa sổ kỳ kế toán', d: lk ? 'Đã khóa' : 'Khóa sau khi MISA đã khóa sổ kỳ này', done: lk }];
+  }
   var end = mEnd(m), un = A_().vouchers.filter(function (v) { return !v.posted && v.date <= end; }).length, locked = isLocked(S, end);
   var hv = S.hc && sysVoucher(S, 'hc', m), al = sysVoucher(S, 'alloc', m), pr = sysVoucher(S, 'payroll', m), sp = sysVoucher(S, 'salarypay', m), cl = sysVoucher(S, 'close', m), rk = !!(S.rankings[m] && S.rankings[m].locked);
   return [
@@ -128,6 +137,7 @@ P.tonghop = function () {
   var list = steps.map(function (s, i) {
     var btn = '', isCur = i === cur;
     if (s.k === 'lock') { if (can('kt.lock')) btn = locked ? (A_().lockedTo === m ? '<button class="btn s" data-act="kLock" data-v="0">Mở khóa</button>' : '') : '<button class="btn s' + (isCur ? ' p' : '') + '" data-act="kLock" data-v="1">' + ic('lock') + 'Khóa sổ</button>'; }
+    else if (s.href) { btn = '<a class="btn s' + (isCur ? ' p' : '') + '" href="' + s.href + '">Mở</a>'; }
     else if (s.k === 'post') { btn = s.done ? '' : '<a class="btn s' + (isCur ? ' p' : '') + '" href="#/taichinh">Xem chứng từ</a>'; }
     else if (s.run && !locked && can(s.k === 'salarypay' ? 'kt.close' : 'kt.close')) btn = '<button class="btn s' + (isCur ? ' p' : '') + '" data-act="kRun" data-v="' + s.run + '">' + (s.done ? 'Chạy lại' : 'Thực hiện') + '</button>';
     var sv = s.k !== 'post' && s.k !== 'lock' && sysVoucher(S, s.k, m);
@@ -139,9 +149,9 @@ P.tonghop = function () {
   return pageHead('Tài chính – Kế toán', 'Tổng hợp & cuối kỳ · ' + mlabel(m).toLowerCase(), 'Làm lần lượt từ trên xuống. ' + lockInfo() + '.', can('kt.voucher') ? '<button class="btn p" data-act="kForm" data-t="NVK">' + ic('plus') + 'Nghiệp vụ khác</button>' : '') +
     (locked ? note('g', mlabel(m) + ' đã khóa sổ.', 'lock') : '') +
     '<div class="card"><div class="ch"><h2>Các bước cuối kỳ</h2><span class="small mut">' + steps.filter(function (s) { return s.done; }).length + '/' + steps.length + ' bước xong</span></div><div class="progress"><i style="width:' + Math.round(steps.filter(function (s) { return s.done; }).length / steps.length * 100) + '%"></i></div><div class="steps">' + list + '</div></div>' +
-    '<div class="card flush"><div class="ch"><h2>Doanh thu học phí chờ phân bổ (TK 3387)</h2><span class="small mut">' + (al ? 'Đã phân bổ tháng này' : 'Bản xem trước – chưa phân bổ') + '</span></div><div class="tw"><table><thead><tr><th>Học viên · lớp</th><th>Tiến độ</th><th class="r">Đã thu ròng</th><th class="r">Đã ghi nhận trước</th><th class="r">Ghi nhận tháng này</th><th class="r">Còn chờ phân bổ</th></tr></thead><tbody>' +
+    (misaMonth(m) ? '' : '<div class="card flush"><div class="ch"><h2>Doanh thu học phí chờ phân bổ (TK 3387)</h2><span class="small mut">' + (al ? 'Đã phân bổ tháng này' : 'Bản xem trước – chưa phân bổ') + '</span></div><div class="tw"><table><thead><tr><th>Học viên · lớp</th><th>Tiến độ</th><th class="r">Đã thu ròng</th><th class="r">Đã ghi nhận trước</th><th class="r">Ghi nhận tháng này</th><th class="r">Còn chờ phân bổ</th></tr></thead><tbody>' +
     sch.map(function (r) { return '<tr><td>' + who(r.student.name, r.cls.code) + '</td><td class="small">' + esc(r.note) + '<div class="bar" style="margin-top:6px;width:110px"><i style="width:' + Math.round(r.frac * 100) + '%"></i></div></td><td class="r">' + fmt(r.received) + '</td><td class="r">' + fmt(r.prior) + '</td><td class="r ' + (r.amount < 0 ? 'red' : '') + '"><b>' + fmt(r.amount) + '</b></td><td class="r">' + fmt(r.deferred) + '</td></tr>'; }).join('') +
-    '<tr class="tot"><td colspan="2">Tổng</td><td class="r">' + fmt(sch.reduce(function (a, r) { return a + r.received; }, 0)) + '</td><td class="r">' + fmt(sch.reduce(function (a, r) { return a + r.prior; }, 0)) + '</td><td class="r">' + fmt(sch.reduce(function (a, r) { return a + r.amount; }, 0)) + '</td><td class="r">' + fmt(sch.reduce(function (a, r) { return a + r.deferred; }, 0)) + '</td></tr></tbody></table></div></div>' +
+    '<tr class="tot"><td colspan="2">Tổng</td><td class="r">' + fmt(sch.reduce(function (a, r) { return a + r.received; }, 0)) + '</td><td class="r">' + fmt(sch.reduce(function (a, r) { return a + r.prior; }, 0)) + '</td><td class="r">' + fmt(sch.reduce(function (a, r) { return a + r.amount; }, 0)) + '</td><td class="r">' + fmt(sch.reduce(function (a, r) { return a + r.deferred; }, 0)) + '</td></tr></tbody></table></div></div>') +
     '<div class="card flush"><div class="ch"><h2>Chứng từ nghiệp vụ khác trong kỳ</h2></div>' + vTable(nvk) + '</div>';
 };
 
@@ -347,3 +357,56 @@ document.addEventListener('change', function (e) {
   if (t.dataset.kacc !== undefined) { var bf2 = document.getElementById('kbankf'); if (bf2 && t.value === '1121') bf2.style.display = ''; }
 });
 document.addEventListener('input', function (e) { if (e.target.dataset && e.target.dataset.ksum !== undefined) kSum(); });
+
+
+/* ========== Nhập từ MISA: kế toán vẫn nhập liệu trên MISA, xuất Excel rồi đưa sang đây ========== */
+P.misa = function () {
+  if (!S.acct) return noAcct();
+  var M = A_().misa || { mode: 'native', imports: [] }, on = misaMode(S), m = UI.month, pv = UI.misaPrev, canImp = can('kt.post'), canSet = can('kt.close');
+  var h = pageHead('Tài chính – Kế toán', 'Nhập dữ liệu từ MISA', 'Kế toán tiếp tục nhập liệu trên MISA. Cuối ngày / cuối tháng xuất <b>Sổ nhật ký chung</b> ra Excel rồi dán vào đây: hệ thống ghi nhận chứng từ, công nợ theo đối tượng, báo cáo và đối chiếu với học phí đã thu.') +
+    (on ? note('g', 'Đang bật: từ <b>' + M.from + '</b> sổ kế toán lấy từ MISA. Phiếu thu học phí trên hệ thống không tự lên sổ (tránh ghi trùng với MISA), chỉ dùng để đối chiếu.', 'check')
+        : note('w', 'Đang lập chứng từ trực tiếp trên hệ thống. Bật chế độ "Lấy sổ từ MISA" ở dưới nếu kế toán nhập liệu trên MISA, để không bị ghi trùng học phí.', 'info'));
+  if (pv) h += misaPreview(pv);
+  if (canImp) h += '<div class="grid2"><div class="card" style="gap:10px"><div class="ch"><h2>Dán dữ liệu từ MISA</h2></div>' +
+    '<ol class="small" style="margin:0;padding-left:18px;line-height:1.7"><li>Trên MISA AMIS Kế toán: <b>Báo cáo → Sổ nhật ký chung</b> (hoặc Danh sách chứng từ), chọn kỳ → <b>Xuất Excel</b>.</li><li>Mở file, chọn cả vùng bảng (kèm dòng tiêu đề), Copy rồi dán vào ô dưới. Hoặc lưu thành .csv và chọn file.</li><li>Số dư đầu kỳ: xuất <b>Bảng cân đối tài khoản</b> kỳ đầu tiên, dán vào cùng ô này.</li></ol>' +
+    '<textarea id="misaText" rows="6" placeholder="Ngày hạch toán	Số chứng từ	Diễn giải	Tài khoản	TK đối ứng	Phát sinh Nợ	Phát sinh Có	Đối tượng"></textarea>' +
+    '<div class="row"><button class="btn p" data-act="misaRead">' + ic('check') + 'Đọc dữ liệu</button><label class="btn g" style="cursor:pointer">' + ic('upload') + 'Chọn file .csv<input type="file" accept=".csv,.txt,.tsv" data-misafile style="display:none"></label><button class="btn g" data-act="misaDemo">Dùng file mẫu ' + mlabel(m).toLowerCase() + '</button></div></div>' +
+    (canSet ? '<form class="card" data-form="misaSet" style="gap:10px"><div class="ch"><h2>Nguồn sổ kế toán</h2></div><div class="fg">' +
+      '<label class="f">Chế độ<select name="mode" data-ui="misaSel"><option value="misa"' + ((UI.misaSel || (on ? 'misa' : 'native')) === 'misa' ? ' selected' : '') + '>Lấy sổ từ MISA</option><option value="native"' + ((UI.misaSel || (on ? 'misa' : 'native')) === 'native' ? ' selected' : '') + '>Lập chứng từ trên hệ thống</option></select></label>' +
+      '<label class="f">Lấy từ MISA kể từ tháng<input name="from" type="month" data-ui="misaFrom" value="' + (UI.misaFrom || (M.from ? M.from.slice(0, 7) : (A_().lockedTo ? addMonths(A_().lockedTo + '-01', 1).slice(0, 7) : m))) + '"></label>' +
+      '<label class="row small full"><input type="checkbox" name="force">Bỏ ghi / xóa chứng từ hệ thống đã ghi sổ từ tháng đó (lương, phân bổ, lập tay) để không trùng với MISA</label></div>' +
+      '<p class="small mut" style="margin:0">Khi lấy sổ từ MISA: các bước cuối kỳ (phân bổ doanh thu, lương, khấu hao, kết chuyển) làm trên MISA; đề nghị thanh toán từ Hành chính vẫn hiện ở đây để kế toán nhập vào MISA.</p><div class="row" style="justify-content:flex-end"><button class="btn p">Lưu</button></div></form>' : '') + '</div>';
+  var nM = A_().vouchers.filter(function (v) { return v.source === 'misa' && v.date.slice(0, 7) === m; }).length;
+  if (nM || on) {
+    var rc = misaRecon(S, m), li = function (x, src) { return '<tr><td>' + x.date + '</td><td class="mono">' + esc(x.no || '') + '</td><td>' + esc(x.name || '') + '</td><td class="r">' + fmt(x.amt) + '</td><td>' + src + '</td></tr>'; };
+    h += '<div class="card flush"><div class="ch"><h2>Đối chiếu học phí ' + mlabel(m).toLowerCase() + ': hệ thống ↔ MISA</h2><div class="row">' + (rc.ok && nM ? '<span class="tag g">Khớp</span>' : nM ? '<span class="tag w">Lệch ' + fmt(rc.diff) + ' ₫</span>' : '<span class="tag">Chưa có dữ liệu MISA tháng này</span>') + (nM && canSet && !isLocked(S, mEnd(m)) ? '<button class="btn s d" data-act="misaClear">Xóa dữ liệu MISA tháng này</button>' : '') + '</div></div>' +
+      '<div class="kpis k3" style="padding:0 18px">' + kpi('Học phí thu trên hệ thống', mil(rc.sys) + ' <small>triệu ₫</small>', 'users', 'b', rc.nSys + ' phiếu thu / hoàn') + kpi('Học phí trên sổ MISA', mil(rc.misa) + ' <small>triệu ₫</small>', 'book', 'g', rc.nMisa + ' bút toán Nợ 111/112 – Có 3387/131/511') + kpi('Chênh lệch', '<span class="' + (rc.diff ? 'red' : 'grn') + '">' + mil(rc.diff) + '</span> <small>triệu ₫</small>', 'alert', rc.diff ? 'r' : 'g', 'So từng khoản theo số tiền, lệch ngày tối đa 5 ngày') + '</div>' +
+      ((rc.onlySys.length || rc.onlyMisa.length) ? '<div class="tw"><table><thead><tr><th>Ngày</th><th>Số chứng từ</th><th>Học viên / đối tượng</th><th class="r">Số tiền</th><th>Chỉ có ở</th></tr></thead><tbody>' + rc.onlySys.map(function (x) { return li(x, '<span class="tag w">Hệ thống – kế toán chưa nhập MISA</span>'); }).join('') + rc.onlyMisa.map(function (x) { return li(x, '<span class="tag b">MISA – chưa có phiếu thu trên hệ thống</span>'); }).join('') + '</tbody></table></div>' : (nM ? '<p class="empty">Mọi khoản học phí đều khớp.</p>' : '')) + '</div>';
+  }
+  h += '<div class="card flush"><div class="ch"><h2>Lịch sử nhập</h2></div><div class="tw"><table><thead><tr><th>Ngày</th><th>Loại</th><th>File</th><th>Kỳ dữ liệu</th><th>Người nhập</th><th class="r">Mới</th><th class="r">Cập nhật</th><th class="r">Bỏ qua / lỗi</th></tr></thead><tbody>' +
+    ((M.imports || []).map(function (x) { return '<tr><td>' + x.date + '</td><td>' + esc(x.kind) + '</td><td>' + esc(x.file) + '</td><td>' + (x.from ? x.from + ' → ' + x.to : '') + '</td><td>' + esc(x.by) + '</td><td class="r">' + (x.created || x.n) + '</td><td class="r">' + x.updated + '</td><td class="r">' + (x.skipped + x.errors) + '</td></tr>'; }).join('') || '<tr><td colspan="8" class="empty">Chưa nhập lần nào.</td></tr>') + '</tbody></table></div></div>';
+  return h;
+};
+function misaPreview(pv) {
+  var P = misaPlan(S, pv.text), head = '<div class="card" style="border:2px solid var(--brand)"><div class="ch"><div><h2>Xem trước: ' + esc(pv.name) + '</h2>';
+  if (!P.kind) return head + '</div><button class="btn g" data-act="misaCancel">Đóng</button></div>' + note('w', esc(P.errors[0]), 'alert') + '</div>';
+  if (P.kind === 'opening') {
+    var accs = Object.keys(P.opening);
+    return head + '<p class="sub" style="margin-top:4px">Bảng cân đối tài khoản → số dư đầu kỳ ' + A_().start + ' · ' + accs.length + ' tài khoản · Nợ ' + fmt(P.dr) + ' / Có ' + fmt(P.cr) + '</p></div><div class="row"><button class="btn g" data-act="misaCancel">Hủy</button><button class="btn p" data-act="misaGo"' + (P.errors.length || !can('kt.close') ? ' disabled' : '') + '>' + ic('check') + 'Thay số dư đầu kỳ</button></div></div>' +
+      (P.errors.length ? note('w', P.errors.map(esc).join('<br>'), 'alert') : '') +
+      '<div class="tw" style="border:1px solid var(--line);border-radius:12px;max-height:380px;overflow:auto"><table><thead><tr><th>Tài khoản</th><th class="r">Dư Nợ</th><th class="r">Dư Có</th><th class="r">Hiện tại trên hệ thống</th></tr></thead><tbody>' +
+      accs.map(function (a) { var v = P.opening[a], cur = (A_().opening || {})[a] || 0; return '<tr><td>' + accLbl(a) + '</td><td class="r">' + (v > 0 ? fmt(v) : '') + '</td><td class="r">' + (v < 0 ? fmt(-v) : '') + '</td><td class="r' + (cur !== v ? ' red' : '') + '">' + fmt(cur) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+  }
+  var nNew = P.vouchers.filter(function (v) { return !v.exists && !v.locked; }).length, nUp = P.vouchers.filter(function (v) { return v.exists && !v.locked; }).length, nLk = P.vouchers.filter(function (v) { return v.locked; }).length;
+  return head + '<p class="sub" style="margin-top:4px">Sổ nhật ký chung ' + P.from + ' → ' + P.to + ' · ' + P.vouchers.length + ' chứng từ: <b>' + nNew + '</b> mới, <b>' + nUp + '</b> cập nhật (đã nhập trước đó)' + (nLk ? ', ' + nLk + ' bỏ qua vì kỳ đã khóa' : '') + (P.errors.length ? ', <span class="red">' + P.errors.length + ' dòng lỗi</span>' : '') + '. Chưa có gì được ghi.</p></div><div class="row"><button class="btn g" data-act="misaCancel">Hủy</button><button class="btn p" data-act="misaGo"' + (nNew + nUp ? '' : ' disabled') + '>' + ic('check') + 'Nhập ' + (nNew + nUp) + ' chứng từ</button></div></div>' +
+    (P.errors.length ? note('w', P.errors.slice(0, 8).map(esc).join('<br>') + (P.errors.length > 8 ? '<br>…' : ''), 'alert') : '') +
+    (!misaMode(S) ? note('i', 'Chưa bật chế độ "Lấy sổ từ MISA": nếu tháng này hệ thống cũng tự ghi phiếu thu học phí thì học phí sẽ bị ghi hai lần. Bật ở khung "Nguồn sổ kế toán".', 'info') : '') +
+    '<div class="tw" style="border:1px solid var(--line);border-radius:12px;max-height:420px;overflow:auto"><table><thead><tr><th>Ngày</th><th>Số chứng từ</th><th>Loại</th><th>Diễn giải</th><th>Định khoản</th><th>Đối tượng</th><th class="r">Số tiền</th><th></th></tr></thead><tbody>' +
+    P.vouchers.map(function (v) { return '<tr><td>' + v.date + '</td><td class="mono">' + esc(v.no) + '</td><td>' + esc(VTYPES[v.type].short) + '</td><td style="white-space:normal;min-width:220px">' + esc(v.desc) + '</td><td class="mono small">' + v.lines.map(function (l) { return 'Nợ ' + l.dr + ' / Có ' + l.cr; }).join('<br>') + '</td><td>' + (v.p ? pTxt(v.p) : v.pName ? esc(v.pName) + (/331|131/.test(v.lines.map(function (l) { return l.dr + l.cr; }).join()) ? ' <span class="tag b plain">tạo mới</span>' : '') : '<span class="mut">—</span>') + '</td><td class="r"><b>' + fmt(v.total) + '</b></td><td>' + (v.locked ? '<span class="tag">Kỳ đã khóa</span>' : v.exists ? '<span class="tag b">Cập nhật</span>' : '<span class="tag g">Mới</span>') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+}
+A.misaRead = function () { var t = (document.getElementById('misaText') || {}).value || ''; if (!t.trim()) { toast('Dán dữ liệu từ MISA vào ô trước.', true); return; } UI.misaPrev = { text: t, name: 'Dữ liệu dán ' + TODAY() }; render(); window.scrollTo(0, 0); };
+A.misaDemo = function () { UI.misaPrev = { text: misaSample(S, UI.month), name: 'SoNhatKyChung_' + UI.month + '.xlsx (mẫu giả lập)' }; render(); window.scrollTo(0, 0); };
+A.misaCancel = function () { UI.misaPrev = null; render(); };
+A.misaGo = function () { var pv = UI.misaPrev; if (!pv) return; api('misaImport', { text: pv.text, fileName: pv.name }).then(function (ok) { if (ok) { UI.misaPrev = null; render(); } }); };
+A.misaClear = function () { if (confirm('Xóa toàn bộ chứng từ nhập từ MISA của ' + mlabel(UI.month).toLowerCase() + '?')) api('misaClear', { month: UI.month }); };
+document.addEventListener('change', function (e) { var t = e.target; if (t.hasAttribute && t.hasAttribute('data-misafile') && t.files && t.files[0]) { var f = t.files[0], rd = new FileReader(); rd.onload = function () { UI.misaPrev = { text: String(rd.result), name: f.name }; render(); window.scrollTo(0, 0); }; rd.readAsText(f, 'utf-8'); } });

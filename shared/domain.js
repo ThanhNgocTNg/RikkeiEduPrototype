@@ -2,10 +2,14 @@
    KHÔNG truy cập DOM / localStorage ở đây. */
 /* ====================== DỮ LIỆU & LOGIC (thuần, không phụ thuộc giao diện) ====================== */
 var BLOCKS = {kd:'Kinh doanh', dt:'Đào tạo', tg:'Trợ giảng', mkt:'PR – Marketing', bo:'BO / Vận hành & hỗ trợ'};
-var STATUSES = ['Đã đặt cọc','Đang học','Bảo lưu','Thôi học','Hoàn thành'];
+var STATUSES = ['Đã đặt cọc','Đang học','Bảo lưu','Thôi học','Chấm dứt HĐ','Hoàn thành'];
 var PLANS = {full:{name:'Thu 1 lần',parts:[[100,0]]}, d2:{name:'2 đợt 50 – 50% (cách 2 tháng)',parts:[[50,0],[50,2]]}, d3:{name:'3 đợt 30 – 30 – 40% (hằng tháng)',parts:[[30,0],[30,1],[40,2]]}};
 /* Trạng thái được phép chuyển sang (đã đặt cọc → đang học → bảo lưu / thôi học / hoàn thành; thôi học có thể quay lại học) */
-var TRANSITIONS = {'Đã đặt cọc':['Đang học','Thôi học'], 'Đang học':['Bảo lưu','Thôi học','Hoàn thành'], 'Bảo lưu':['Đang học','Thôi học'], 'Thôi học':['Đang học'], 'Hoàn thành':[]};
+var TRANSITIONS = {'Đã đặt cọc':['Đang học','Thôi học','Chấm dứt HĐ'], 'Đang học':['Bảo lưu','Thôi học','Chấm dứt HĐ','Hoàn thành'], 'Bảo lưu':['Đang học','Thôi học','Chấm dứt HĐ'], 'Chấm dứt HĐ':[], 'Thôi học':['Đang học'], 'Hoàn thành':[]};
+/* Chấm dứt hợp đồng đào tạo: thanh lý có quyết toán – học viên chịu phần học phí theo thời gian đã học (+ phí phạt nếu có);
+   đã đóng nhiều hơn thì phải hoàn, ít hơn thì còn phải thu. Khác "Thôi học" (phần chưa đóng bỏ qua, không quyết toán). */
+var TERM_REASONS = ['Học viên đơn phương chấm dứt','Vi phạm nội quy / quy chế đào tạo','Không đóng học phí quá hạn','Thỏa thuận hai bên','Chuyển sang chương trình / đơn vị khác','Khác'];
+var TERM_BY = ['Học viên','Trung tâm','Hai bên'];
 var QUIT_REASONS = ['Khó khăn tài chính','Không theo kịp chương trình','Bận công việc / chuyển chỗ ở','Sức khỏe / gia đình','Không hài lòng chất lượng','Khác'];
 /* Hệ đào tạo: Dài hạn = chương trình đại học liên kết PTIT (thu theo học kỳ); Ngắn hạn = các khóa chứng chỉ (theo rikkei.edu.vn, 12/2026) */
 var HE = {dh:'Hệ dài hạn', nh:'Hệ ngắn hạn'};
@@ -298,13 +302,23 @@ function netPaid(S, en){ return S.receipts.filter(function(r){return r.enrollmen
 function grossPaid(S, en){ return S.receipts.filter(function(r){return r.enrollmentId===en.id && r.kind!=='hoan';}).reduce(function(a,r){return a+r.amount;},0); }
 function enrollmentState(S, en, today){
   var paid=grossPaid(S,en), net=netPaid(S,en), left=paid, inst=en.installments.map(function(i){ var p=Math.min(i.amount,Math.max(0,left)); left-=p; return {no:i.no,due:i.due,amount:i.amount,paid:p,rest:i.amount-p}; });
-  var closed = en.status==='Thôi học'; // Hoàn thành mà chưa đóng đủ vẫn còn nợ
-  var debt = closed ? 0 : Math.max(0, en.payable-paid);
+  var closed = en.status==='Thôi học' || en.status==='Chấm dứt HĐ'; // Hoàn thành mà chưa đóng đủ vẫn còn nợ
+  var term = en.status==='Chấm dứt HĐ' && en.term ? en.term : null;
+  var debt = term ? Math.max(0, term.keep-net) : closed ? 0 : Math.max(0, en.payable-paid);
+  var refundDue = term ? Math.max(0, net-term.keep) : 0;
   var frozen = en.status==='Bảo lưu';
   var next = closed ? null : inst.find(function(i){return i.rest>0;}) || null;
   var overdueAmt=0, overdueDays=0;
   if(!closed && !frozen){ inst.forEach(function(i){ if(i.rest>0 && i.due<today){ overdueAmt+=i.rest; overdueDays=Math.max(overdueDays, daysBetween(i.due,today)); } }); }
-  return {paid:paid, net:net, debt:debt, inst:inst, next:next, overdueAmt:overdueAmt, overdueDays:overdueDays, refunded:paid-net};
+  return {paid:paid, net:net, debt:debt, inst:inst, next:next, overdueAmt:overdueAmt, overdueDays:overdueDays, refunded:paid-net, refundDue:refundDue, term:term};
+}
+/* Gợi ý quyết toán khi chấm dứt HĐ: học phí tương ứng số ngày đã học (từ khai giảng đến ngày chấm dứt, trừ thời gian bảo lưu) trên thời lượng khóa, làm tròn nghìn */
+function termSuggest(S, en, date){
+  var c=S.classes.find(function(x){return x.id===en.classId;})||{}, p=S.programs.find(function(x){return x.id===c.programId;})||{months:6};
+  var start=c.start||en.created, finish=addMonths(start, p.months||6), off=0;
+  statusEvents(en).forEach(function(e,i,a){ if(e.to==='Bảo lưu'){ var back=a.slice(i+1).find(function(x){return x.from==='Bảo lưu';}); off+=Math.max(0, daysBetween(e.date, back?back.date:date)); } });
+  var frac = en.status==='Đã đặt cọc' || date<start ? 0 : Math.min(1, Math.max(0, (daysBetween(start,date)-off)/Math.max(1,daysBetween(start,finish))));
+  return {frac:frac, studied:Math.round(en.payable*frac/1000)*1000, net:netPaid(S,en)};
 }
 
 /* ----- Theo dõi tình hình học viên ----- */
@@ -317,7 +331,7 @@ function statusEvents(en){
 function studentStats(S, today, months, filter){
   var by={}, flow={}, reserve=[], quit=[], lost=0;
   STATUSES.forEach(function(x){ by[x]=0; });
-  months.forEach(function(m){ flow[m]={'Ghi danh mới':0,'Bảo lưu':0,'Thôi học':0,'Hoàn thành':0}; });
+  months.forEach(function(m){ flow[m]={'Ghi danh mới':0,'Bảo lưu':0,'Thôi học':0,'Chấm dứt HĐ':0,'Hoàn thành':0}; }); var term=[];
   S.enrollments.forEach(function(en){
     if(filter && !filter(en)) return;
     by[en.status]=(by[en.status]||0)+1;
@@ -334,21 +348,24 @@ function studentStats(S, today, months, filter){
       var unpaid=Math.max(0,en.payable-paid); lost+=unpaid;
       quit.push({en:en, date:q.date||(lq&&lq.date)||en.created, reason:q.reason||(lq&&lq.reason)||'Khác', note:q.note||'', paid:paid, refunded:paid-net, unpaid:unpaid});
     }
+    if(en.status==='Chấm dứt HĐ'){ var t=en.term||{keep:net,penalty:0,reason:'Khác',by:'',date:en.created};
+      term.push({en:en, date:t.date, reason:t.reason, by:t.by, note:t.note||'', keep:t.keep, penalty:t.penalty||0, net:net, debt:Math.max(0,t.keep-net), refundDue:Math.max(0,net-t.keep)}); }
   });
   var total=S.enrollments.filter(function(en){return !filter||filter(en);}).length, active=by['Đang học']+by['Đã đặt cọc'];
   var reasons={}; quit.forEach(function(q){ reasons[q.reason]=(reasons[q.reason]||0)+1; });
   reserve.sort(function(a,b){ return (a.left===null?1e9:a.left)-(b.left===null?1e9:b.left); });
-  quit.sort(function(a,b){ return a.date<b.date?1:-1; });
-  return {by:by, total:total, active:active, flow:flow, reserve:reserve, quit:quit, reasons:reasons, lost:lost,
+  quit.sort(function(a,b){ return a.date<b.date?1:-1; }); term.sort(function(a,b){ return a.date<b.date?1:-1; });
+  return {by:by, total:total, active:active, flow:flow, reserve:reserve, quit:quit, term:term, reasons:reasons, lost:lost, termRate: total? by['Chấm dứt HĐ']/total : 0,
     quitRate: total? by['Thôi học']/total : 0, reserveRate: total? by['Bảo lưu']/total : 0};
 }
 /* Tuổi nợ học phí: chia phần còn phải đóng của từng đợt theo số ngày quá hạn */
-var AGING = [['nd','Chưa đến hạn'],['a30','Quá hạn 1–30 ngày'],['a60','31–60 ngày'],['a90','61–90 ngày'],['a90p','Trên 90 ngày'],['bl','Đang bảo lưu (tạm dừng)']];
+var AGING = [['nd','Chưa đến hạn'],['a30','Quá hạn 1–30 ngày'],['a60','31–60 ngày'],['a90','61–90 ngày'],['a90p','Trên 90 ngày'],['bl','Đang bảo lưu (tạm dừng)'],['td','Chấm dứt HĐ – còn phải thu theo thanh lý']];
 function receivableAging(S, today, filter){
   var B={}, rows=[]; AGING.forEach(function(a){ B[a[0]]={amt:0,n:0}; });
   S.enrollments.forEach(function(en){
     if(filter && !filter(en)) return; if(en.status==='Thôi học') return;
     var st=enrollmentState(S,en,today), seen={};
+    if(en.status==='Chấm dứt HĐ'){ if(st.debt>0){ B.td.amt+=st.debt; B.td.n++; } return; }
     st.inst.forEach(function(i){ if(i.rest<=0) return;
       var k; if(en.status==='Bảo lưu') k='bl'; else if(i.due>=today) k='nd'; else { var d=daysBetween(i.due,today); k=d<=30?'a30':d<=60?'a60':d<=90?'a90':'a90p'; }
       B[k].amt+=i.rest; if(!seen[k]){ B[k].n++; seen[k]=1; }
@@ -359,7 +376,7 @@ function receivableAging(S, today, filter){
 function upcomingDue(S, today, days, filter){
   var lim=new Date(today+"T00:00:00Z"); lim.setUTCDate(lim.getUTCDate()+days); var to=lim.toISOString().slice(0,10), out=[];
   S.enrollments.forEach(function(en){
-    if(filter && !filter(en)) return; if(en.status==='Thôi học'||en.status==='Bảo lưu') return;
+    if(filter && !filter(en)) return; if(en.status==='Thôi học'||en.status==='Bảo lưu'||en.status==='Chấm dứt HĐ') return;
     enrollmentState(S,en,today).inst.forEach(function(i){ if(i.rest>0 && i.due>=today && i.due<=to) out.push({en:en, no:i.no, due:i.due, rest:i.rest}); });
   });
   return out.sort(function(a,b){ return a.due<b.due?-1:1; });
@@ -493,7 +510,7 @@ var PARTNER_KINDS = {nv:'Nhân viên', ncc:'Nhà cung cấp', kh:'Khách hàng',
 var PARTNER_ACC = {'131':'kh','331':'ncc','141':'nv','334':'nv'}; // tài khoản bắt buộc chọn đối tượng
 var COST_ACC = {kd:'6411', mkt:'6411', dt:'154', tg:'154', bo:'6421'}; // chi phí lương theo khối
 var BH_RATES = {nld:[['3383',8],['3384',1.5],['3386',1]], dn:[['3383',17.5],['3384',3],['3386',1],['3382',2]]};
-var SYS_SOURCES = {hocphi:'Học phí', alloc:'Phân bổ doanh thu', payroll:'Hạch toán lương', hc:'Khấu hao, phân bổ CCDC, xuất kho', salarypay:'Trả lương', close:'Kết chuyển lãi lỗ'};
+var SYS_SOURCES = {misa:'Nhập từ MISA', hocphi:'Học phí', alloc:'Phân bổ doanh thu', payroll:'Hạch toán lương', hc:'Khấu hao, phân bổ CCDC, xuất kho', salarypay:'Trả lương', close:'Kết chuyển lãi lỗ'};
 
 function monthEnd(m){ var y=+m.slice(0,4), mo=+m.slice(5,7); return m+'-'+String(new Date(Date.UTC(y,mo,0)).getUTCDate()).padStart(2,'0'); }
 function pad5(n){ return String(n).padStart(5,'0'); }
@@ -514,8 +531,10 @@ function voucherTotal(v){ return v.lines.reduce(function(a,l){return a+l.amt;},0
 function autoVouchers(S){
   if(!S.acct) return [];
   var bank=(S.acct.banks[0]||{}).id||'', out=[];
+  var mf=misaMode(S) ? S.acct.misa.from : '';
   S.receipts.forEach(function(r){
     if(r.date<S.acct.start) return;
+    if(mf && r.date>=mf) return; // sổ lấy từ MISA: phiếu thu học phí đã được hạch toán bên MISA
     var en=S.enrollments.find(function(e){return e.id===r.enrollmentId;}); if(!en) return;
     var st=S.students.find(function(x){return x.id===en.studentId;})||{name:'?'}, c=S.classes.find(function(x){return x.id===en.classId;})||{};
     var cash=r.method==='Tiền mặt', refund=r.kind==='hoan', money=cash?'1111':'1121';
@@ -531,6 +550,120 @@ function allVouchers(S){
   if(!S.acct) return [];
   return S.acct.vouchers.concat(autoVouchers(S)).sort(function(a,b){ return a.date<b.date?-1:a.date>b.date?1:(a.no<b.no?-1:a.no>b.no?1:0); });
 }
+
+/* ====================== NHẬP SỔ KẾ TOÁN TỪ MISA ======================
+   Kế toán vẫn nhập liệu trên MISA; hệ thống nhận file Excel xuất từ MISA (copy dán hoặc lưu CSV):
+   - Sổ nhật ký chung / Danh sách chứng từ: Ngày hạch toán, Số chứng từ, Diễn giải, TK Nợ, TK Có, Số tiền, Đối tượng
+     (hoặc dạng Tài khoản / TK đối ứng / Phát sinh Nợ / Phát sinh Có – mỗi bút toán 2 dòng, chỉ lấy dòng Nợ).
+   - Bảng cân đối tài khoản: Số tài khoản, Dư Nợ đầu kỳ, Dư Có đầu kỳ → số dư đầu kỳ.
+   Chế độ "misa": phiếu thu học phí của hệ thống không tự lên sổ nữa (MISA đã hạch toán), chỉ dùng để đối chiếu. */
+function misaMode(S){ return !!(S.acct && S.acct.misa && S.acct.misa.mode==='misa' && S.acct.misa.from); }
+function parseGrid(text){
+  text=String(text||'').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n'); var lines=text.split('\n'), probe=lines.slice(0,40).join('\n');
+  var sep = probe.indexOf('\t')>=0 ? '\t' : (probe.split(';').length>probe.split(',').length ? ';' : ',');
+  var rows=[], row=[], cell='', q=false;
+  for(var i=0;i<text.length;i++){ var ch=text[i];
+    if(q){ if(ch==='"'){ if(text[i+1]==='"'){ cell+='"'; i++; } else q=false; } else cell+=ch; continue; }
+    if(ch==='"' && cell==='') q=true; else if(ch===sep){ row.push(cell.trim()); cell=''; } else if(ch==='\n'){ row.push(cell.trim()); rows.push(row); row=[]; cell=''; } else cell+=ch; }
+  if(cell!=='' || row.length){ row.push(cell.trim()); rows.push(row); }
+  return rows.filter(function(r){ return r.some(function(c){ return c!==''; }); });
+}
+function parseMoney(v){ var t=String(v==null?'':v).replace(/\s|₫|đ/g,''); if(!t) return 0; var neg=/^\(.*\)$/.test(t)||/^-/.test(t); t=t.replace(/[()\-]/g,'');
+  t=t.replace(/[.,]\d{1,2}$/,''); t=t.replace(/[.,]/g,''); var n=parseInt(t,10); return isFinite(n)?(neg?-n:n):0; }
+var MISA_COLS = {date:/^ngày hạch toán$|^ngày ht$/i, vdate:/^ngày chứng từ$|^ngày ct$/i, no:/^số chứng từ$|^số ct$|^số hiệu$/i, desc:/^diễn giải$/i,
+  dr:/^(tk|tài khoản) nợ$/i, cr:/^(tk|tài khoản) có$/i, amt:/^số tiền$|^số tiền quy đổi$|^thành tiền$/i,
+  acc:/^tài khoản$|^số tài khoản$|^tk$/i, contra:/^tk đối ứng$|^tài khoản đối ứng$/i, pdr:/^phát sinh nợ$|^ps nợ$/i, pcr:/^phát sinh có$|^ps có$/i,
+  partner:/^(tên )?đối tượng$|^tên đối tượng$|^đối tượng nợ$/i, pcode:/^mã đối tượng$/i, odr:/^dư nợ đầu kỳ$|^số dư đầu kỳ nợ$|^nợ đầu kỳ$/i, ocr:/^dư có đầu kỳ$|^số dư đầu kỳ có$|^có đầu kỳ$/i, bankno:/^tài khoản ngân hàng$|^số tk ngân hàng$/i};
+function misaHeader(grid){
+  for(var i=0;i<Math.min(grid.length,30);i++){ var row=grid[i], m={};
+    row.forEach(function(c,j){ var t=String(c).trim().replace(/\s+/g,' '); Object.keys(MISA_COLS).forEach(function(k){ if(m[k]===undefined && MISA_COLS[k].test(t)) m[k]=j; }); });
+    if(m.no!==undefined && (m.dr!==undefined || m.acc!==undefined)) return {i:i, m:m, kind:'journal'};
+    if(m.acc!==undefined && (m.odr!==undefined || m.ocr!==undefined)) return {i:i, m:m, kind:'opening'};
+  }
+  return null;
+}
+/* Tìm tài khoản trong danh mục: đúng số; không có thì lấy tài khoản chi tiết dài nhất là tiền tố (11211 → 1121); TK tổng hợp có 1 TK con → TK con */
+function misaAcc(S, no){ no=String(no||'').replace(/\D/g,''); if(!no) return '';
+  if(acctOf(S,no)){ if(isLeaf(S,no)) return no; var kids=S.acct.accounts.filter(function(a){ return a.no.indexOf(no)===0 && a.no!==no && isLeaf(S,a.no); }); return kids.length? kids[0].no : ''; }
+  for(var k=no.length-1;k>=3;k--){ var p=no.slice(0,k); if(acctOf(S,p) && isLeaf(S,p)) return p; } return ''; }
+function misaVType(no, dr, cr){ var n=String(no).toUpperCase();
+  var pre=[['NTTK','NTTK'],['CTNB','CTNB'],['UNC','UNC'],['PT','PT'],['PC','PC'],['BC','NTTK'],['BN','UNC'],['MDV','MDV'],['MH','MDV'],['BDV','BDV'],['BH','BDV']];
+  for(var i=0;i<pre.length;i++) if(n.indexOf(pre[i][0])===0 && VTYPES[pre[i][1]]) return pre[i][1];
+  if(/^111/.test(dr)) return 'PT'; if(/^111/.test(cr)) return 'PC'; if(/^112/.test(dr)&&/^112/.test(cr)) return 'CTNB'; if(/^112/.test(dr)) return 'NTTK'; if(/^112/.test(cr)) return 'UNC'; return 'NVK'; }
+function misaPartner(S, name, code){ var n=String(name||'').trim().toLowerCase(), c=String(code||'').trim(); if(!n && !c) return null;
+  var lists=[['ncc',S.acct.suppliers],['kh',S.acct.customers],['nv',S.employees],['hv',S.students]];
+  for(var i=0;i<lists.length;i++){ var x=lists[i][1].find(function(o){ return (n && o.name.toLowerCase()===n) || (c && (o.tax===c || o.code===c || o.misa===c)); }); if(x) return {k:lists[i][0], id:x.id}; }
+  return null; }
+/* Đọc file MISA → kế hoạch nhập (chưa ghi). Trả về {kind, vouchers|opening, errors, rows} */
+function misaPlan(S, text){
+  var grid=parseGrid(text), h=misaHeader(grid);
+  if(!h) return {kind:'', errors:['Không tìm thấy dòng tiêu đề. Cần có cột "Số chứng từ" và "TK Nợ / TK Có" (hoặc "Tài khoản / TK đối ứng / Phát sinh Nợ"), hoặc bảng cân đối có "Số tài khoản / Dư Nợ đầu kỳ / Dư Có đầu kỳ".'], vouchers:[], rows:0};
+  var m=h.m, body=grid.slice(h.i+1), errors=[], g=function(r,k){ return m[k]===undefined?'':String(r[m[k]]==null?'':r[m[k]]).trim(); };
+  if(h.kind==='opening'){
+    var op={}, dr=0, cr=0;
+    body.forEach(function(r,ri){ var raw=g(r,'acc'); if(!/^\d{3,}$/.test(raw)) return; var acc=misaAcc(S,raw); var v=parseMoney(g(r,'odr'))-parseMoney(g(r,'ocr')); if(!v) return;
+      if(acctOf(S,raw) && !isLeaf(S,raw)) return; // dòng tổng hợp: bỏ, chỉ lấy tài khoản chi tiết
+      if(!acc){ errors.push('Dòng '+(h.i+ri+2)+': TK '+raw+' chưa có trong danh mục'); return; }
+      op[acc]=(op[acc]||0)+v; if(v>0) dr+=v; else cr-=v; });
+    if(dr!==cr) errors.push('Số dư đầu kỳ không cân: Nợ '+dr+' ≠ Có '+cr);
+    return {kind:'opening', opening:op, dr:dr, cr:cr, errors:errors, rows:body.length};
+  }
+  var byNo={}, order=[], skipped=0;
+  body.forEach(function(r,ri){
+    var line=h.i+ri+2, no=g(r,'no'), date=normDate(g(r,'date')||g(r,'vdate')); if(!no || !date){ skipped++; return; }
+    var dr, cr, amt;
+    if(m.dr!==undefined){ dr=g(r,'dr'); cr=g(r,'cr'); amt=parseMoney(g(r,'amt')); }
+    else { var pd=parseMoney(g(r,'pdr')); if(!pd){ skipped++; return; } dr=g(r,'acc'); cr=g(r,'contra'); amt=pd; } // dạng 2 dòng: chỉ lấy dòng phát sinh Nợ
+    if(!amt){ skipped++; return; }
+    var D_=misaAcc(S,dr), C_=misaAcc(S,cr);
+    if(!D_ || !C_){ errors.push('Dòng '+line+' ('+no+'): TK '+(!D_?dr:cr)+' chưa có trong danh mục'); return; }
+    if(amt<0){ var t=D_; D_=C_; C_=t; amt=-amt; }
+    var key=no+'|'+date, v=byNo[key];
+    if(!v){ v=byNo[key]={no:no, date:date, desc:g(r,'desc'), lines:[], pName:g(r,'partner'), pCode:g(r,'pcode')}; order.push(key); }
+    if(!v.pName && g(r,'partner')) v.pName=g(r,'partner');
+    v.lines.push({dr:D_, cr:C_, amt:amt, desc:g(r,'desc')||v.desc, pName:g(r,'partner'), pCode:g(r,'pcode')});
+  });
+  var vouchers=order.map(function(k){ var v=byNo[k]; v.type=misaVType(v.no, v.lines[0].dr, v.lines[0].cr); v.id='misa_'+v.date.replace(/-/g,'')+'_'+v.no.replace(/[^\w]/g,'');
+    v.exists=!!S.acct.vouchers.find(function(x){ return x.id===v.id; }); v.locked=isLocked(S,v.date); v.total=v.lines.reduce(function(a,l){return a+l.amt;},0);
+    v.p=misaPartner(S, v.pName, v.pCode); return v; });
+  return {kind:'journal', vouchers:vouchers, errors:errors, skipped:skipped, rows:body.length,
+    from:vouchers.reduce(function(a,v){ return !a||v.date<a?v.date:a; },''), to:vouchers.reduce(function(a,v){ return v.date>a?v.date:a; },'')};
+}
+/* Đối chiếu học phí: tiền thu trên hệ thống (phiếu thu) với bút toán thu tiền ghi Có 3387 / 131 / 511x trên sổ MISA, theo tháng */
+function misaRecon(S, month){
+  var from=month+'-01', to=monthEnd(month), sys=[], misa=[];
+  S.receipts.forEach(function(r){ if(r.date<from||r.date>to) return; var en=S.enrollments.find(function(e){return e.id===r.enrollmentId;})||{}, st=S.students.find(function(x){return x.id===en.studentId;})||{};
+    sys.push({date:r.date, amt:r.kind==='hoan'?-r.amount:r.amount, no:r.no, name:st.name||'', id:r.id}); });
+  S.acct.vouchers.forEach(function(v){ if(v.source!=='misa'||!v.posted||v.date<from||v.date>to) return;
+    v.lines.forEach(function(l){ var tuition=function(a){ return /^(3387|131|511)/.test(a); };
+      if(/^11[12]/.test(l.dr) && tuition(l.cr)) misa.push({date:v.date, amt:l.amt, no:v.no, name:l.pName||v.pName||'', vid:v.id});
+      else if(/^11[12]/.test(l.cr) && tuition(l.dr)) misa.push({date:v.date, amt:-l.amt, no:v.no, name:l.pName||v.pName||'', vid:v.id}); }); });
+  var used={}, onlySys=[];
+  sys.forEach(function(x){ var k=misa.findIndex(function(y,i){ return !used[i] && y.amt===x.amt && Math.abs(daysBetween(x.date,y.date))<=5; }); if(k>=0) used[k]=1; else onlySys.push(x); });
+  var onlyMisa=misa.filter(function(y,i){ return !used[i]; });
+  var tS=sys.reduce(function(a,x){return a+x.amt;},0), tM=misa.reduce(function(a,x){return a+x.amt;},0);
+  return {sys:tS, misa:tM, diff:tS-tM, nSys:sys.length, nMisa:misa.length, onlySys:onlySys, onlyMisa:onlyMisa, ok:!onlySys.length&&!onlyMisa.length};
+}
+/* File mẫu "Sổ nhật ký chung" giống MISA xuất ra (cho bản xem thử): phiếu thu học phí trong tháng (thiếu 1, thêm 1 để minh họa đối chiếu) + chi phí */
+function misaSample(S, month){
+  var to=monthEnd(month), rows=[['CÔNG TY CP RIKKEI EDUCATION'],['SỔ NHẬT KÝ CHUNG'],['Từ ngày 01/'+month.slice(5)+'/'+month.slice(0,4)+' đến ngày '+to.slice(8)+'/'+month.slice(5)+'/'+month.slice(0,4)],[],
+    ['Ngày hạch toán','Ngày chứng từ','Số chứng từ','Diễn giải','Tài khoản','TK đối ứng','Phát sinh Nợ','Phát sinh Có','Đối tượng']];
+  var d=function(x){ return x.slice(8)+'/'+x.slice(5,7)+'/'+x.slice(0,4); }, n=function(v){ return String(v).replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }, seq={PT:0,NTTK:0,PC:0,UNC:0,NVK:0};
+  var add=function(type,date,desc,dr,cr,amt,who,same){ var no; if(same) no=same; else { seq[type]++; no=type+String(seq[type]).padStart(5,'0'); } rows.push([d(date),d(date),no,desc,dr,cr,n(amt),'0',who||'']); rows.push([d(date),d(date),no,desc,cr,dr,'0',n(amt),who||'']); return no; };
+  var rec=S.receipts.filter(function(r){ return r.date>=month+'-01' && r.date<=to; });
+  rec.forEach(function(r,i){ if(i===1) return; var en=S.enrollments.find(function(e){return e.id===r.enrollmentId;}), st=S.students.find(function(x){return x.id===en.studentId;}), c=S.classes.find(function(x){return x.id===en.classId;});
+    var cash=r.method==='Tiền mặt', refund=r.kind==='hoan', money=cash?'1111':'1121';
+    if(refund) add(cash?'PC':'UNC', r.date, 'Hoàn học phí '+st.name+' lớp '+c.code, '3387', money, r.amount, st.name); else add(cash?'PT':'NTTK', r.date, 'Thu học phí '+st.name+' lớp '+c.code, money, '3387', r.amount, st.name); });
+  add('NTTK', month+'-08', 'Thu học phí Nguyễn Thị Hảo – nộp hộ, chưa ghi danh trên hệ thống', '1121', '3387', 7500000, 'Nguyễn Thị Hảo');
+  var thue=add('UNC', month+'-05', 'Thanh toán tiền thuê văn phòng, phòng học tháng '+(+month.slice(5)), '6427', '1121', 85000000, 'Công ty CP Đầu tư Tòa nhà Đông Đô');
+  add('UNC', month+'-05', 'Thuế GTGT tiền thuê tháng '+(+month.slice(5)), '1331', '1121', 8500000, 'Công ty CP Đầu tư Tòa nhà Đông Đô', thue);
+  add('UNC', month+'-15', 'Trả tiền dọn vệ sinh tháng '+(+month.slice(5)), '331', '1121', 6600000, 'Công ty TNHH Vệ sinh Công nghiệp Ánh Sao');
+  add('PC', month+'-10', 'Chi tiếp khách, nước uống lớp học', '6428', '1111', 3200000, '');
+  add('UNC', month+'-12', 'Chạy quảng cáo tuyển sinh Facebook', '6417', '1121', 42000000, 'Công ty TNHH Quảng cáo Trực tuyến Sao Việt');
+  add('NVK', to, 'Trích trước chi phí điện nước tháng '+(+month.slice(5)), '6427', '3388', 12600000, '');
+  return rows.map(function(r){ return r.join('\t'); }).join('\n');
+}
+
 /* Dòng sổ (chỉ chứng từ đã ghi sổ). opt.from/opt.to: ngày; opt.skip(v): bỏ qua chứng từ */
 function postedLines(S, opt){
   opt=opt||{}; var out=[];
@@ -596,8 +729,9 @@ function negativeMoney(S){
 
 /* ----- Doanh thu chờ phân bổ (TK 3387): phân bổ theo tiến độ khóa học, không vượt số đã thu ----- */
 function enrollmentClosedDate(en){
-  if(['Thôi học','Hoàn thành'].indexOf(en.status)<0) return null;
-  var d=null; (en.log||[]).forEach(function(l){ if(/Thôi học|Hoàn thành/.test(l.text)) d=l.date; });
+  if(['Thôi học','Chấm dứt HĐ','Hoàn thành'].indexOf(en.status)<0) return null;
+  if(en.status==='Chấm dứt HĐ' && en.term) return en.term.date;
+  var d=null; (en.log||[]).forEach(function(l){ if(/Thôi học|Chấm dứt HĐ|Hoàn thành/.test(l.text)) d=l.date; });
   return d||en.created;
 }
 function allocatedBefore(S, enId, month){
@@ -1016,4 +1150,4 @@ function seedAcct(S){
   return S;
 }
 
-if(typeof module!=='undefined'&&module.exports){ module.exports={ASSET_STATUS:ASSET_STATUS,ASSET_GROUPS:ASSET_GROUPS,ROOM_TYPES:ROOM_TYPES,CONTRACT_TYPES:CONTRACT_TYPES,INCIDENT_STATUS:INCIDENT_STATUS,PURCHASE_KINDS:PURCHASE_KINDS,DOW:DOW,APPROVER:APPROVER,ym:ym,monthsBetween:monthsBetween,hcNo:hcNo,hcRoom:hcRoom,hcItem:hcItem,isTscd:isTscd,depStart:depStart,depMonthly:depMonthly,depTo:depTo,depInMonth:depInMonth,assetBook:assetBook,depSchedule:depSchedule,assetAcc:assetAcc,hcCostAcc:hcCostAcc,deptBlock:deptBlock,avgPrice:avgPrice,stock:stock,lowStock:lowStock,issueValue:issueValue,nxt:nxt,deptUsage:deptUsage,purchaseTotal:purchaseTotal,approvalLevels:approvalLevels,contractNext:contractNext,contractAlerts:contractAlerts,addDaysISO:addDaysISO,maintDue:maintDue,classSessions:classSessions,roomEvents:roomEvents,overlaps:overlaps,bookingConflicts:bookingConflicts,auditResult:auditResult,buildHcVoucher:buildHcVoucher,purchaseVoucher:purchaseVoucher,contractVoucher:contractVoucher,hcCosts:hcCosts,seedHC:seedHC,hcOpening:hcOpening,HE:HE,HE_DESC:HE_DESC,HE_SEED:HE_SEED,heList:heList,heOf:heOf,classHe:classHe,ensureCatalog:ensureCatalog,INT_FIELDS:INT_FIELDS,INT_KINDS:INT_KINDS,INT_SOURCES_SEED:INT_SOURCES_SEED,guessMap:guessMap,parseTable:parseTable,flatVal:flatVal,normPhone:normPhone,normDate:normDate,normalizeRows:normalizeRows,findStudent:findStudent,importPlan:importPlan,lmsInactive:lmsInactive,demoPull:demoPull,PROGRAM_GROUPS:PROGRAM_GROUPS,PROGRAMS_SEED:PROGRAMS_SEED,programHe:programHe,TRANSITIONS:TRANSITIONS,QUIT_REASONS:QUIT_REASONS,AGING:AGING,statusEvents:statusEvents,studentStats:studentStats,receivableAging:receivableAging,upcomingDue:upcomingDue,debtBy:debtBy,financeTrend:financeTrend,expenseMix:expenseMix,collectedByProgram:collectedByProgram,BLOCKS:BLOCKS,STATUSES:STATUSES,PLANS:PLANS,BONUS_TYPES:BONUS_TYPES,PERMS:PERMS,allPerms:allPerms,seed:seed,seedAuth:seedAuth,userPerms:userPerms,visibleEnrollment:visibleEnrollment,addMonths:addMonths,daysBetween:daysBetween,prevMonth:prevMonth,makeInstallments:makeInstallments,netPaid:netPaid,grossPaid:grossPaid,enrollmentState:enrollmentState,commissions:commissions,policyFor:policyFor,lookup:lookup,proposeRank:proposeRank,rankRow:rankRow,pitTax:pitTax,payroll:payroll,ACCOUNTS:ACCOUNTS,VTYPES:VTYPES,REASONS:REASONS,PARTNER_KINDS:PARTNER_KINDS,COST_ACC:COST_ACC,BH_RATES:BH_RATES,SYS_SOURCES:SYS_SOURCES,monthEnd:monthEnd,acctOf:acctOf,isLeaf:isLeaf,accNature:accNature,partnerReq:partnerReq,isLocked:isLocked,partnerName:partnerName,nextNo:nextNo,voucherTotal:voucherTotal,autoVouchers:autoVouchers,allVouchers:allVouchers,postedLines:postedLines,balances:balances,accBalance:accBalance,accountBook:accountBook,partnerLedger:partnerLedger,negativeMoney:negativeMoney,revenueSchedule:revenueSchedule,buildAllocation:buildAllocation,buildPayrollVoucher:buildPayrollVoucher,buildSalaryPayment:buildSalaryPayment,buildClosing:buildClosing,putSystemVoucher:putSystemVoucher,sysVoucher:sysVoucher,incomeStatement:incomeStatement,seedAcct:seedAcct,periodActivity:periodActivity}; }
+if(typeof module!=='undefined'&&module.exports){ module.exports={ASSET_STATUS:ASSET_STATUS,ASSET_GROUPS:ASSET_GROUPS,ROOM_TYPES:ROOM_TYPES,CONTRACT_TYPES:CONTRACT_TYPES,INCIDENT_STATUS:INCIDENT_STATUS,PURCHASE_KINDS:PURCHASE_KINDS,DOW:DOW,APPROVER:APPROVER,ym:ym,monthsBetween:monthsBetween,hcNo:hcNo,hcRoom:hcRoom,hcItem:hcItem,isTscd:isTscd,depStart:depStart,depMonthly:depMonthly,depTo:depTo,depInMonth:depInMonth,assetBook:assetBook,depSchedule:depSchedule,assetAcc:assetAcc,hcCostAcc:hcCostAcc,deptBlock:deptBlock,avgPrice:avgPrice,stock:stock,lowStock:lowStock,issueValue:issueValue,nxt:nxt,deptUsage:deptUsage,purchaseTotal:purchaseTotal,approvalLevels:approvalLevels,contractNext:contractNext,contractAlerts:contractAlerts,addDaysISO:addDaysISO,maintDue:maintDue,classSessions:classSessions,roomEvents:roomEvents,overlaps:overlaps,bookingConflicts:bookingConflicts,auditResult:auditResult,buildHcVoucher:buildHcVoucher,purchaseVoucher:purchaseVoucher,contractVoucher:contractVoucher,hcCosts:hcCosts,seedHC:seedHC,hcOpening:hcOpening,TERM_REASONS:TERM_REASONS,TERM_BY:TERM_BY,termSuggest:termSuggest,misaMode:misaMode,parseGrid:parseGrid,parseMoney:parseMoney,misaHeader:misaHeader,misaAcc:misaAcc,misaVType:misaVType,misaPartner:misaPartner,misaPlan:misaPlan,misaRecon:misaRecon,misaSample:misaSample,HE:HE,HE_DESC:HE_DESC,HE_SEED:HE_SEED,heList:heList,heOf:heOf,classHe:classHe,ensureCatalog:ensureCatalog,INT_FIELDS:INT_FIELDS,INT_KINDS:INT_KINDS,INT_SOURCES_SEED:INT_SOURCES_SEED,guessMap:guessMap,parseTable:parseTable,flatVal:flatVal,normPhone:normPhone,normDate:normDate,normalizeRows:normalizeRows,findStudent:findStudent,importPlan:importPlan,lmsInactive:lmsInactive,demoPull:demoPull,PROGRAM_GROUPS:PROGRAM_GROUPS,PROGRAMS_SEED:PROGRAMS_SEED,programHe:programHe,TRANSITIONS:TRANSITIONS,QUIT_REASONS:QUIT_REASONS,AGING:AGING,statusEvents:statusEvents,studentStats:studentStats,receivableAging:receivableAging,upcomingDue:upcomingDue,debtBy:debtBy,financeTrend:financeTrend,expenseMix:expenseMix,collectedByProgram:collectedByProgram,BLOCKS:BLOCKS,STATUSES:STATUSES,PLANS:PLANS,BONUS_TYPES:BONUS_TYPES,PERMS:PERMS,allPerms:allPerms,seed:seed,seedAuth:seedAuth,userPerms:userPerms,visibleEnrollment:visibleEnrollment,addMonths:addMonths,daysBetween:daysBetween,prevMonth:prevMonth,makeInstallments:makeInstallments,netPaid:netPaid,grossPaid:grossPaid,enrollmentState:enrollmentState,commissions:commissions,policyFor:policyFor,lookup:lookup,proposeRank:proposeRank,rankRow:rankRow,pitTax:pitTax,payroll:payroll,ACCOUNTS:ACCOUNTS,VTYPES:VTYPES,REASONS:REASONS,PARTNER_KINDS:PARTNER_KINDS,COST_ACC:COST_ACC,BH_RATES:BH_RATES,SYS_SOURCES:SYS_SOURCES,monthEnd:monthEnd,acctOf:acctOf,isLeaf:isLeaf,accNature:accNature,partnerReq:partnerReq,isLocked:isLocked,partnerName:partnerName,nextNo:nextNo,voucherTotal:voucherTotal,autoVouchers:autoVouchers,allVouchers:allVouchers,postedLines:postedLines,balances:balances,accBalance:accBalance,accountBook:accountBook,partnerLedger:partnerLedger,negativeMoney:negativeMoney,revenueSchedule:revenueSchedule,buildAllocation:buildAllocation,buildPayrollVoucher:buildPayrollVoucher,buildSalaryPayment:buildSalaryPayment,buildClosing:buildClosing,putSystemVoucher:putSystemVoucher,sysVoucher:sysVoucher,incomeStatement:incomeStatement,seedAcct:seedAcct,periodActivity:periodActivity}; }

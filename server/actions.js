@@ -85,7 +85,7 @@ A.refund = (c, f) => {
   if (D.isLocked(c.S, date)) throw bad('Kỳ kế toán ' + date.slice(0, 7) + ' đã khóa sổ, không hoàn phí vào kỳ này được.');
   c.S.receipts.push({ id: uid('r'), no: 'PC-' + String(c.S.receipts.length + 1).padStart(4, '0'), enrollmentId: en.id, date, amount: amt, method: 'Chuyển khoản', kind: 'hoan' });
   en.log.push({ date, by: c.me.name, text: 'Hoàn ' + fmt(amt) + ' ₫ · ' + reason });
-  if (f.quit && en.status !== 'Thôi học') {
+  if (f.quit && en.status !== 'Thôi học' && en.status !== 'Chấm dứt HĐ') {
     (en.hist || (en.hist = [])).push({ date, from: en.status, to: 'Thôi học', reason });
     en.quit = { date, reason: D.QUIT_REASONS.includes(f.quitReason) ? f.quitReason : 'Khác', note: reason };
     delete en.reserve; en.status = 'Thôi học'; en.log.push({ date, by: c.me.name, text: 'Chuyển trạng thái: Thôi học' });
@@ -99,13 +99,23 @@ A.status = (c, f) => {
   if (!D.STATUSES.includes(to)) throw bad('Trạng thái không hợp lệ.');
   if (!(D.TRANSITIONS[from] || []).includes(to)) throw bad('Không chuyển được từ "' + from + '" sang "' + to + '".');
   const date = DATE.test(f.date) ? f.date : today(S);
-  let reason = str(f.reason);
+  let reason = str(f.reason), extra = '';
   if (to === 'Thôi học') {
     if (!D.QUIT_REASONS.includes(f.quitReason)) throw bad('Chọn lý do thôi học.');
     reason = f.quitReason + (reason ? ' – ' + reason : '');
   }
+  let term = null;
+  if (to === 'Chấm dứt HĐ') {
+    if (!D.TERM_REASONS.includes(f.termReason)) throw bad('Chọn lý do chấm dứt hợp đồng.');
+    const studied = int(f.keep), pen = f.penalty === '' || f.penalty == null ? 0 : int(f.penalty);
+    if (!(studied >= 0) || studied > en.payable) throw bad('Học phí theo thời gian đã học phải từ 0 đến ' + en.payable + ' ₫.');
+    if (!(pen >= 0)) throw bad('Phí phạt / bồi thường không hợp lệ.');
+    const net = D.netPaid(S, en);
+    term = { date, reason: f.termReason, by: D.TERM_BY.includes(f.termBy) ? f.termBy : 'Hai bên', studied, penalty: pen, keep: studied + pen, note: str(f.reason, 300), contractNo: str(f.contractNo, 40), netAtTerm: net };
+    reason = f.termReason + (reason ? ' – ' + reason : '');
+    extra = ' · thanh lý: học viên chịu ' + (studied + pen).toLocaleString('vi-VN') + ' ₫, đã đóng ' + net.toLocaleString('vi-VN') + ' ₫ → ' + (net > studied + pen ? 'phải hoàn ' + (net - studied - pen).toLocaleString('vi-VN') : net < studied + pen ? 'còn phải thu ' + (studied + pen - net).toLocaleString('vi-VN') : 'đã đủ') + ' ₫';
+  }
   if (!reason) throw bad('Nhập lý do.');
-  let extra = '';
   if (to === 'Bảo lưu') {
     if (!DATE.test(f.until) || f.until <= date) throw bad('Ngày dự kiến quay lại học phải sau ngày bảo lưu.');
     if (f.until > D.addMonths(date, 12)) throw bad('Bảo lưu tối đa 12 tháng.');
@@ -130,6 +140,7 @@ A.status = (c, f) => {
     en.lastReserve = r; delete en.reserve;
   }
   if (to === 'Thôi học') en.quit = { date, reason: f.quitReason, note: str(f.reason) };
+  if (term) { en.term = term; delete en.reserve; }
   if (from === 'Thôi học') delete en.quit;
   (en.hist || (en.hist = [])).push({ date, from, to, reason });
   en.log.push({ date, by: c.me.name, text: 'Trạng thái: ' + from + ' → ' + to + ' · ' + reason + extra });
@@ -309,6 +320,7 @@ A.ktPost = (c, f) => {
   c.need('kt.post'); const v = byId(c.S.acct.vouchers, f.id);
   if (!v) throw bad('Không tìm thấy chứng từ (chứng từ học phí tự sinh luôn được ghi sổ).');
   openPeriod(c, v.date);
+  if (f.post && v.source !== 'misa' && inMisa(c.S, v.date)) throw bad('Từ ' + c.S.acct.misa.from + ' sổ kế toán lấy từ MISA. Hãy lập chứng từ này trên MISA rồi nhập sang, tránh ghi trùng.');
   if (!v.no) v.no = D.nextNo(c.S, v.type);
   v.posted = !!f.post; if (v.posted) checkMoney(c.S);
   c.audit((v.posted ? 'Ghi sổ ' : 'Bỏ ghi ') + v.no);
@@ -325,6 +337,7 @@ A.ktDelete = (c, f) => {
 A.ktRun = (c, f) => {
   c.need('kt.close'); const S = c.S, m = f.month; if (!MONTH.test(m)) throw bad('Kỳ không hợp lệ.');
   openPeriod(c, D.monthEnd(m));
+  if (inMisa(S, D.monthEnd(m))) throw bad('Kỳ ' + m + ' lấy sổ từ MISA: phân bổ doanh thu, hạch toán lương, khấu hao và kết chuyển đã làm trên MISA.');
   let v;
   if (f.kind === 'alloc') {
     if (S.acct.vouchers.some((x) => x.source === 'alloc' && x.period > m)) throw bad('Đã phân bổ tháng sau. Xóa phân bổ các tháng sau trước khi chạy lại tháng này.');
@@ -352,9 +365,10 @@ A.ktLock = (c, f) => {
   c.need('kt.lock'); const S = c.S, m = f.month; if (!MONTH.test(m)) throw bad('Kỳ không hợp lệ.');
   if (f.lock) {
     if (S.acct.lockedTo && m <= S.acct.lockedTo) throw bad('Kỳ ' + m + ' đã khóa.');
-    const end = D.monthEnd(m), un = S.acct.vouchers.filter((v) => !v.posted && v.date <= end);
+    const end = D.monthEnd(m), misa = inMisa(S, end), un = S.acct.vouchers.filter((v) => !v.posted && v.date <= end && !(misa && v.date >= S.acct.misa.from));
+    if (misa && !S.acct.vouchers.some((v) => v.source === 'misa' && v.date.slice(0, 7) === m)) throw bad('Chưa nhập dữ liệu MISA của tháng ' + m + '.');
     if (un.length) throw bad('Còn ' + un.length + ' chứng từ chưa ghi sổ đến hết kỳ ' + m + ' (' + un.slice(0, 3).map((v) => v.no || v.desc).join(', ') + '…).');
-    if (!D.sysVoucher(S, 'close', m)) throw bad('Chưa kết chuyển lãi lỗ tháng ' + m + '.');
+    if (!misa && !D.sysVoucher(S, 'close', m)) throw bad('Chưa kết chuyển lãi lỗ tháng ' + m + '.');
     S.acct.lockedTo = m;
   } else {
     if (!S.acct.lockedTo || m > S.acct.lockedTo) throw bad('Kỳ ' + m + ' chưa khóa.');
@@ -730,6 +744,63 @@ A.ctClass = (c, f) => {
     cl.schedule = sc;
   } else delete cl.schedule;
   if (!f.id) S.classes.push(cl); c.audit((f.id ? 'Sửa' : 'Thêm') + ' lớp ' + code); return { msg: 'Đã lưu lớp ' + code };
+};
+
+/* ---------- Nhập sổ kế toán từ MISA ---------- */
+function inMisa(S, date) { return D.misaMode(S) && date >= S.acct.misa.from; }
+function misaState(S) { return S.acct.misa || (S.acct.misa = { mode: 'native', from: '', imports: [] }); }
+A.misaImport = (c, f) => {
+  c.need('kt.post'); const S = c.S; if (!S.acct) throw bad('Chưa có dữ liệu kế toán.');
+  const text = String(f.text || ''); if (!text.trim()) throw bad('Dán nội dung file MISA hoặc chọn file.'); if (text.length > 8e6) throw bad('File quá lớn (tối đa khoảng 8 MB).');
+  const P = D.misaPlan(S, text), M = misaState(S), at = today(S), file = str(f.fileName, 120) || 'Dữ liệu dán';
+  if (!P.kind) throw bad(P.errors[0]);
+  if (P.kind === 'opening') {
+    c.need('kt.close'); if (S.acct.lockedTo) throw bad('Đã khóa sổ đến ' + S.acct.lockedTo + '. Mở khóa hết trước khi thay số dư đầu kỳ.');
+    if (P.errors.length) throw bad(P.errors.slice(0, 3).join('; ') + '.');
+    S.acct.opening = P.opening; const b1121 = P.opening['1121'] || 0, banks = S.acct.banks;
+    if (banks.length) { const others = banks.slice(1).reduce((a, b) => a + (S.acct.bankOpening[b.id] || 0), 0); S.acct.bankOpening[banks[0].id] = b1121 - others; }
+    M.imports.unshift({ id: uid('mi'), date: at, by: c.me.name, file, kind: 'Số dư đầu kỳ', n: Object.keys(P.opening).length, created: 0, updated: 0, skipped: 0, errors: 0 });
+    c.audit('Nhập số dư đầu kỳ từ MISA (' + Object.keys(P.opening).length + ' tài khoản)'); return { msg: 'Đã nhập số dư đầu kỳ ' + S.acct.start + ' từ MISA: ' + Object.keys(P.opening).length + ' tài khoản' };
+  }
+  if (!P.vouchers.length) throw bad('Không đọc được chứng từ nào.' + (P.errors.length ? ' ' + P.errors[0] : ''));
+  const cnt = { created: 0, updated: 0, skipped: 0 }, bank = (S.acct.banks[0] || {}).id || '';
+  const partnerFor = (name, code, lines) => {
+    let p = D.misaPartner(S, name, code); if (p || !name) return p;
+    const isNcc = lines.some((l) => /^331/.test(l.dr) || /^331/.test(l.cr)), isKh = lines.some((l) => /^131/.test(l.dr) || /^131/.test(l.cr));
+    if (!isNcc && !isKh) return null;
+    const o = { id: uid(isNcc ? 'ncc' : 'kh'), name: str(name, 150), tax: '', note: 'Tạo khi nhập từ MISA', misa: str(code, 40) };
+    (isNcc ? S.acct.suppliers : S.acct.customers).push(o); return { k: isNcc ? 'ncc' : 'kh', id: o.id };
+  };
+  P.vouchers.forEach((v) => {
+    if (v.locked || v.date < S.acct.start) { cnt.skipped++; return; }
+    const p = partnerFor(v.pName, v.pCode, v.lines);
+    const lines = v.lines.map((l) => { const o = { dr: l.dr, cr: l.cr, amt: l.amt, desc: str(l.desc, 200) }; if (o.dr === '1121') o.drB = bank; if (o.cr === '1121') o.crB = bank;
+      const lp = l.pName && l.pName !== v.pName ? partnerFor(l.pName, l.pCode, [l]) : null; if (lp) o.p = lp; if (l.pName) o.pName = str(l.pName, 150); return o; });
+    const nv = { id: v.id, type: v.type, no: str(v.no, 40), date: v.date, reason: 'Nhập từ MISA', p: p || undefined, pName: str(v.pName, 150), desc: str(v.desc, 300), bank: lines.some((l) => l.drB || l.crB) ? bank : '', lines, posted: true, source: 'misa', by: c.me.name, importedAt: at };
+    const i = S.acct.vouchers.findIndex((x) => x.id === v.id);
+    if (i >= 0) { S.acct.vouchers[i] = nv; cnt.updated++; } else { S.acct.vouchers.push(nv); cnt.created++; }
+  });
+  M.imports.unshift({ id: uid('mi'), date: at, by: c.me.name, file, kind: 'Sổ nhật ký chung', from: P.from, to: P.to, n: P.vouchers.length, created: cnt.created, updated: cnt.updated, skipped: cnt.skipped, errors: P.errors.length });
+  M.imports = M.imports.slice(0, 60);
+  c.audit('Nhập ' + P.vouchers.length + ' chứng từ từ MISA (' + P.from + ' → ' + P.to + ')');
+  return { msg: 'Đã nhập từ MISA: ' + cnt.created + ' chứng từ mới, ' + cnt.updated + ' cập nhật' + (cnt.skipped ? ', ' + cnt.skipped + ' bỏ qua vì kỳ đã khóa' : '') + (P.errors.length ? ', ' + P.errors.length + ' dòng lỗi' : '') };
+};
+A.misaSet = (c, f) => {
+  c.need('kt.close'); const S = c.S, M = misaState(S);
+  if (f.mode === 'native') { M.mode = 'native'; c.audit('Tắt chế độ lấy sổ từ MISA'); return { msg: 'Đã chuyển về lập chứng từ trực tiếp trên hệ thống' }; }
+  if (!MONTH.test(f.from)) throw bad('Chọn tháng bắt đầu lấy sổ từ MISA.');
+  if (S.acct.lockedTo && f.from <= S.acct.lockedTo) throw bad('Tháng bắt đầu phải sau kỳ đã khóa (' + S.acct.lockedTo + ').');
+  const from = f.from + '-01', mine = S.acct.vouchers.filter((v) => v.date >= from && v.posted && v.source !== 'misa');
+  if (mine.length && !f.force) throw bad('Có ' + mine.length + ' chứng từ đã ghi sổ trên hệ thống từ ' + from + ' (lương, phân bổ, lập tay…). Tích "Bỏ ghi các chứng từ này" để tránh ghi trùng với MISA.');
+  mine.forEach((v) => { if (v.source && v.source !== 'salarypay') S.acct.vouchers = S.acct.vouchers.filter((x) => x.id !== v.id); else v.posted = false; });
+  M.mode = 'misa'; M.from = from;
+  c.audit('Bật chế độ lấy sổ kế toán từ MISA từ ' + from); return { msg: 'Từ ' + from + ' sổ kế toán lấy từ MISA' + (mine.length ? '; đã bỏ ghi / xóa ' + mine.length + ' chứng từ của hệ thống' : '') };
+};
+A.misaClear = (c, f) => {
+  c.need('kt.close'); const S = c.S; if (!MONTH.test(f.month)) throw bad('Kỳ không hợp lệ.'); openPeriod(c, D.monthEnd(f.month));
+  const n = S.acct.vouchers.filter((v) => v.source === 'misa' && v.date.slice(0, 7) === f.month).length; if (!n) throw bad('Tháng này chưa có dữ liệu MISA.');
+  S.acct.vouchers = S.acct.vouchers.filter((v) => !(v.source === 'misa' && v.date.slice(0, 7) === f.month));
+  c.audit('Xóa ' + n + ' chứng từ MISA tháng ' + f.month); return { msg: 'Đã xóa ' + n + ' chứng từ MISA tháng ' + f.month };
 };
 
 /* ---------- Danh mục hệ đào tạo (cấu hình riêng từng đơn vị) ---------- */

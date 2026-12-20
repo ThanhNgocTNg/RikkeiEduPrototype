@@ -208,3 +208,35 @@ test('kết nối dữ liệu: lấy từ nguồn mẫu, nhập có chọn dòng
   assert.strictEqual((await fetch(base + '/api/connector/pull', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: tvv }, body: JSON.stringify({ sourceId: 'src2' }) })).status, 403);
   assert.strictEqual((await call(tvv, 'intImport', { sourceId: 'src2', rows })).status, 403);
 });
+
+test('MISA: bật chế độ lấy sổ từ MISA, nhập 2 lần không trùng, học phí không ghi trùng', async () => {
+  const ktt = await login('long.nv@rikkei.edu.vn'), kt = await login('oanh.k@rikkei.edu.vn');
+  const st0 = (await (await fetch(base + '/api/state', { headers: { Cookie: ktt } })).json()).state;
+  const m = '2026-12', text = D.misaSample(st0, m);
+  assert.strictEqual((await call(kt, 'misaSet', { mode: 'misa', from: m })).status, 403);
+  let r = await call(ktt, 'misaSet', { mode: 'misa', from: m, force: true }); assert.strictEqual(r.status, 200, await r.clone().text());
+  assert.strictEqual((await call(kt, 'misaImport', { text })).status, 403, 'kế toán viên không có quyền ghi sổ');
+  r = await call(ktt, 'misaImport', { text, fileName: 'snkc.xlsx' }); assert.strictEqual(r.status, 200, await r.clone().text());
+  let S = (await r.json()).state; const n = S.acct.vouchers.filter((v) => v.source === 'misa').length; assert.ok(n >= 6);
+  r = await call(ktt, 'misaImport', { text }); S = (await r.json()).state;
+  assert.strictEqual(S.acct.vouchers.filter((v) => v.source === 'misa').length, n, 'nhập lại không sinh trùng');
+  assert.ok(D.autoVouchers(S).every((v) => v.date < m + '-01'), 'phiếu thu học phí từ tháng MISA không tự lên sổ');
+  assert.ok(S.acct.suppliers.some((x) => x.name === 'Công ty TNHH Vệ sinh Công nghiệp Ánh Sao'), 'tạo NCC mới khi hạch toán 331');
+  const B = D.balances(S, '2026-01-01', '2026-12-31'); let dr = 0, cr = 0;
+  S.acct.accounts.filter((a) => D.isLeaf(S, a.no)).forEach((a) => { const c = B[a.no].close; if (c > 0) dr += c; else cr -= c; }); assert.strictEqual(dr, cr);
+  assert.strictEqual((await call(ktt, 'ktRun', { kind: 'alloc', month: m })).status, 400, 'cuối kỳ làm trên MISA');
+  assert.strictEqual((await call(ktt, 'misaSet', { mode: 'native' })).status, 200);
+});
+
+test('chấm dứt HĐ: bắt buộc lý do, lưu quyết toán, không đổi lại được', async () => {
+  const kt = await login('oanh.k@rikkei.edu.vn');
+  const S0 = (await (await fetch(base + '/api/state', { headers: { Cookie: kt } })).json()).state;
+  const en = S0.enrollments.find((e) => e.status === 'Đang học');
+  assert.strictEqual((await call(kt, 'status', { id: en.id, status: 'Chấm dứt HĐ', keep: 1000 })).status, 400);
+  assert.strictEqual((await call(kt, 'status', { id: en.id, status: 'Chấm dứt HĐ', termReason: 'Thỏa thuận hai bên', keep: en.payable + 1 })).status, 400);
+  const r = await call(kt, 'status', { id: en.id, status: 'Chấm dứt HĐ', termReason: 'Thỏa thuận hai bên', termBy: 'Hai bên', keep: 5000000, penalty: 500000, date: '2026-12-15' });
+  assert.strictEqual(r.status, 200, await r.clone().text());
+  const e2 = (await r.json()).state.enrollments.find((x) => x.id === en.id);
+  assert.strictEqual(e2.term.keep, 5500000); assert.strictEqual(e2.status, 'Chấm dứt HĐ');
+  assert.strictEqual((await call(kt, 'status', { id: en.id, status: 'Đang học', reason: 'x' })).status, 400);
+});

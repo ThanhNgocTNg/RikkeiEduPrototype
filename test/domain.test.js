@@ -147,3 +147,26 @@ test('hệ đào tạo là danh mục cấu hình; đọc bảng dán từ Excel
   assert.strictEqual(plan[1].sid, known.id);
   assert.strictEqual(D.flatVal([{ text: 'a@b.vn', type: 'text' }]), 'a@b.vn');
 });
+
+test('MISA: đọc sổ nhật ký chung (dạng 2 dòng Nợ/Có), số dư đầu kỳ, đối chiếu học phí', () => {
+  const S = D.seed();
+  assert.strictEqual(D.parseMoney('1.234.567'), 1234567); assert.strictEqual(D.parseMoney('1,234,567.00'), 1234567); assert.strictEqual(D.parseMoney('(5.000)'), -5000);
+  assert.strictEqual(D.misaAcc(S, '11211'), '1121');
+  const P = D.misaPlan(S, D.misaSample(S, '2026-11'));
+  assert.strictEqual(P.kind, 'journal'); assert.deepStrictEqual(P.errors, []);
+  const thue = P.vouchers.find((v) => v.lines.length === 2); assert.ok(thue && thue.type === 'UNC' && thue.total === 93500000);
+  assert.ok(P.vouchers.every((v) => v.lines.every((l) => l.amt > 0)));
+  const O = D.misaPlan(S, 'BẢNG CÂN ĐỐI\nSố tài khoản\tDư Nợ đầu kỳ\tDư Có đầu kỳ\n111\t50.000.000\t\n1111\t50.000.000\t\n4111\t\t50.000.000');
+  assert.deepStrictEqual(O.opening, { '1111': 50000000, '4111': -50000000 });
+  assert.strictEqual(D.misaPlan(S, 'abc\tdef').kind, '');
+});
+
+test('chấm dứt hợp đồng: quyết toán còn phải thu / phải hoàn, gợi ý theo thời gian đã học', () => {
+  const S = D.seed(), en = S.enrollments.find((e) => e.status === 'Đang học'), net = D.netPaid(S, en);
+  const sg = D.termSuggest(S, en, '2026-12-01'); assert.ok(sg.frac > 0 && sg.frac <= 1 && sg.studied <= en.payable);
+  en.status = 'Chấm dứt HĐ'; en.term = { date: '2026-12-01', reason: 'Thỏa thuận hai bên', by: 'Hai bên', studied: net + 3000000, penalty: 0, keep: net + 3000000 };
+  let st = D.enrollmentState(S, en, '2026-12-20'); assert.strictEqual(st.debt, 3000000); assert.strictEqual(st.refundDue, 0); assert.strictEqual(st.overdueAmt, 0);
+  en.term.keep = net - 2000000; st = D.enrollmentState(S, en, '2026-12-20'); assert.strictEqual(st.debt, 0); assert.strictEqual(st.refundDue, 2000000);
+  assert.deepStrictEqual(D.TRANSITIONS['Chấm dứt HĐ'], []);
+  const ss = D.studentStats(S, '2026-12-20', ['2026-12']); assert.strictEqual(ss.term.length, 1);
+});

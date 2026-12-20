@@ -151,6 +151,7 @@ function tdStatus(today, vis) {
     k('Đã đặt cọc', 'wallet', 'b', 'Chờ khai giảng') +
     k('Bảo lưu', 'history', 'y', soon ? soon + ' người sắp hết hạn bảo lưu' : 'Tỷ lệ ' + pctTxt(st.reserveRate)) +
     k('Thôi học', 'alert', '', 'Tỷ lệ ' + pctTxt(st.quitRate) + ' · bỏ dở ' + mil(st.lost) + ' triệu') +
+    k('Chấm dứt HĐ', 'doc', 'y', st.term.length ? 'Còn thu ' + mil(st.term.reduce(function (a, t) { return a + t.debt; }, 0)) + ' · phải hoàn ' + mil(st.term.reduce(function (a, t) { return a + t.refundDue; }, 0)) + ' triệu' : 'Thanh lý hợp đồng đào tạo') +
     k('Hoàn thành', 'check', 'g', 'Đã học xong khóa') + '</div>' +
     '<div class="gridc"><div class="card"><div class="ch"><h2>Biến động học viên 6 tháng</h2><span class="small mut">số lượt</span></div>' +
     vbars({ cats: ms.map(function (m) { return 'T' + (+m.slice(5)); }), tipCats: ms.map(mlabel), series: series, f: function (v) { return v; }, axf: function (v) { return v; }, intAxis: true, unit: 'học viên', label: 'Biến động học viên' }) + '</div>' +
@@ -159,7 +160,9 @@ function tdStatus(today, vis) {
     '<div class="card flush"><div class="ch"><h2>Đang bảo lưu</h2><span class="small mut">Trong thời gian bảo lưu không tính quá hạn; khi cho học lại, hạn các đợt chưa đóng tự lùi theo số ngày đã nghỉ.</span></div><div class="tw"><table><thead><tr><th>Học viên</th><th>Chương trình · Lớp</th><th>Bảo lưu từ</th><th>Hẹn quay lại</th><th>Còn lại</th><th>Lý do</th><th class="r">Còn nợ</th><th></th></tr></thead><tbody>' +
     (resRows || '<tr><td colspan="8" class="empty">Không có học viên đang bảo lưu.</td></tr>') + '</tbody></table></div></div>' +
     '<div class="card flush"><div class="ch"><h2>Thôi học</h2><span class="small mut">Tổng học phí bỏ dở: <b>' + fmt(st.lost) + ' ₫</b></span></div><div class="tw"><table><thead><tr><th>Học viên</th><th>Lớp</th><th>Ngày nghỉ</th><th>Lý do</th><th class="r">Đã đóng</th><th class="r">Đã hoàn</th><th class="r">Học phí bỏ dở</th></tr></thead><tbody>' +
-    (quitRows || '<tr><td colspan="7" class="empty">Chưa có học viên thôi học.</td></tr>') + '</tbody></table></div></div>';
+    (quitRows || '<tr><td colspan="7" class="empty">Chưa có học viên thôi học.</td></tr>') + '</tbody></table></div></div>' +
+    '<div class="card flush"><div class="ch"><h2>Chấm dứt hợp đồng</h2><span class="small mut">Thanh lý có quyết toán: học viên chịu học phí theo thời gian đã học + phí phạt; đóng thừa phải hoàn, đóng thiếu còn phải thu.</span></div><div class="tw"><table><thead><tr><th>Học viên</th><th>Lớp</th><th>Ngày thanh lý</th><th>Lý do · bên đề nghị</th><th class="r">Học viên chịu</th><th class="r">Đã đóng ròng</th><th class="r">Còn phải thu</th><th class="r">Phải hoàn</th></tr></thead><tbody>' +
+    (st.term.map(function (t) { var s = stName(t.en); return '<tr><td>' + who(s.name, s.code, '#/hv/' + s.id) + '</td><td>' + esc(cls(t.en.classId).code) + '</td><td>' + t.date + '</td><td style="white-space:normal;min-width:180px">' + esc(t.reason) + '<div class="small mut">' + esc(t.by) + (t.note ? ' · ' + esc(t.note) : '') + '</div></td><td class="r">' + fmt(t.keep) + (t.penalty ? '<div class="small mut">gồm phạt ' + fmt(t.penalty) + '</div>' : '') + '</td><td class="r">' + fmt(t.net) + '</td><td class="r">' + (t.debt ? '<b>' + fmt(t.debt) + '</b>' : '<span class="mut">0</span>') + '</td><td class="r">' + (t.refundDue ? '<b>' + fmt(t.refundDue) + '</b>' : '<span class="mut">0</span>') + '</td></tr>'; }).join('') || '<tr><td colspan="8" class="empty">Chưa có hợp đồng nào chấm dứt.</td></tr>') + '</tbody></table></div></div>';
 }
 function tdDebt(today, vis) {
   var ag = receivableAging(S, today, vis), tot = 0, od = 0;
@@ -173,7 +176,7 @@ function tdDebt(today, vis) {
       (rows.map(function (r) { return '<tr><td>' + esc(r.name) + '</td><td class="r">' + r.n + '</td><td class="r"><b>' + fmt(r.debt) + '</b></td><td class="r">' + (r.od ? '<span class="red">' + fmt(r.od) + '</span>' : '<span class="mut">0</span>') + '</td></tr>'; }).join('') || '<tr><td colspan="4" class="empty">Không có công nợ.</td></tr>') + '</tbody></table></div></div>';
   };
   return '<div class="kpis">' +
-    kpi('Tổng còn phải thu', mil(tot) + ' <small>triệu ₫</small>', 'wallet', 'b', 'Không gồm học viên thôi học') +
+    kpi('Tổng còn phải thu', mil(tot) + ' <small>triệu ₫</small>', 'wallet', 'b', 'Không gồm học viên thôi học; gồm phần còn thu theo thanh lý HĐ') +
     kpi('Đã quá hạn', '<span class="red">' + mil(od) + '</span> <small>triệu ₫</small>', 'alert', 'r', pctTxt(tot ? od / tot : 0) + ' tổng công nợ') +
     kpi('Đến hạn trong 30 ngày', mil(upT) + ' <small>triệu ₫</small>', 'cash', 'g', up.length + ' đợt cần thu') +
     kpi('Đang bảo lưu', mil(ag.bl.amt) + ' <small>triệu ₫</small>', 'history', 'y', 'Tạm dừng, chưa tính quá hạn') + '</div>' +
@@ -197,6 +200,12 @@ A.statusForm = function (d) {
     '<label class="f">Ngày hiệu lực<input name="date" type="date" value="' + TODAY() + '"></label>' +
     '<label class="f" data-for="Bảo lưu">Hẹn ngày quay lại học<input name="until" type="date" value="' + addMonths(TODAY(), 3) + '"></label>' +
     '<label class="f" data-for="Thôi học">Lý do thôi học<select name="quitReason">' + QUIT_REASONS.map(function (r) { return '<option>' + r + '</option>'; }).join('') + '</select></label>' +
+    '<label class="f" data-for="Chấm dứt HĐ">Lý do chấm dứt<select name="termReason">' + TERM_REASONS.map(function (r) { return '<option>' + r + '</option>'; }).join('') + '</select></label>' +
+    '<label class="f" data-for="Chấm dứt HĐ">Bên đề nghị<select name="termBy">' + TERM_BY.map(function (r) { return '<option>' + r + '</option>'; }).join('') + '</select></label>' +
+    '<label class="f" data-for="Chấm dứt HĐ">Số biên bản thanh lý<input name="contractNo" placeholder="VD: TL-2026-015"></label>' +
+    '<label class="f" data-for="Chấm dứt HĐ">Học phí theo thời gian đã học (₫)<input name="keep" id="tmKeep" type="number" min="0" max="' + en.payable + '"></label>' +
+    '<label class="f" data-for="Chấm dứt HĐ">Phí phạt / bồi thường (₫)<input name="penalty" id="tmPen" type="number" min="0" value="0"></label>' +
+    '<div class="f full" data-for="Chấm dứt HĐ"><div class="note i" id="tmCalc" style="margin:0"></div></div>' +
     (en.status === 'Bảo lưu' ? '<label class="f" data-for="Đang học">Học tiếp ở lớp<select name="classId">' + sameProg.map(function (x) { return '<option value="' + x.id + '"' + (x.id === en.classId ? ' selected' : '') + '>' + esc(x.code) + ' · khai giảng ' + x.start + '</option>'; }).join('') + '</select></label>' : '') +
     '<label class="f full"><span id="stRl">Lý do (bắt buộc)</span><input name="reason" id="stR"></label>' +
     '<div class="full small mut" id="stHint"></div></div>' + mfoot('Lưu') + '</form>');
@@ -205,14 +214,23 @@ A.statusForm = function (d) {
 var ST_HINT = {
   'Bảo lưu': 'Trong thời gian bảo lưu: không tính quá hạn, dừng phân bổ doanh thu. Học viên xuất hiện ở danh sách "Đang bảo lưu" và được nhắc khi sắp đến ngày hẹn.',
   'Thôi học': 'Phần học phí chưa đóng sẽ không thu nữa (tính là học phí bỏ dở). Nếu cần trả lại tiền, dùng nút "Hoàn phí".',
+  'Chấm dứt HĐ': 'Thanh lý hợp đồng đào tạo: học viên chịu học phí theo thời gian đã học (đã tự gợi ý, trừ thời gian bảo lưu) cộng phí phạt nếu có. Đóng thừa thì phải hoàn, đóng thiếu thì còn phải thu. Không đổi lại trạng thái được.',
   'Đang học': 'Nếu quay lại từ bảo lưu: hạn các đợt chưa đóng tự lùi theo số ngày đã nghỉ.',
   'Hoàn thành': 'Nếu học viên chưa đóng đủ, phần còn lại vẫn là công nợ phải thu.'
 };
 function stSync() {
   var sel = document.getElementById('stSel'); if (!sel) return; var v = sel.value;
   document.querySelectorAll('#stf [data-for]').forEach(function (el) { el.style.display = el.getAttribute('data-for') === v ? '' : 'none'; });
-  document.getElementById('stRl').textContent = v === 'Thôi học' ? 'Ghi chú thêm (không bắt buộc)' : 'Lý do (bắt buộc)';
-  document.getElementById('stR').required = v !== 'Thôi học';
+  var opt = v === 'Thôi học' || v === 'Chấm dứt HĐ';
+  document.getElementById('stRl').textContent = opt ? 'Ghi chú thêm (không bắt buộc)' : 'Lý do (bắt buộc)';
+  document.getElementById('stR').required = !opt;
+  var kp = document.getElementById('tmKeep'); if (kp && v === 'Chấm dứt HĐ') { var f = document.getElementById('stf'), en = byId(S.enrollments, f.id.value), sg = termSuggest(S, en, f.date.value || TODAY()); if (!kp.dataset.touched) kp.value = sg.studied; kp.dataset.frac = Math.round(sg.frac * 100); tmCalc(); }
   document.getElementById('stHint').textContent = ST_HINT[v] || '';
 }
-document.addEventListener('change', function (e) { if (e.target.id === 'stSel') stSync(); });
+function tmCalc() {
+  var f = document.getElementById('stf'), out = document.getElementById('tmCalc'); if (!f || !out) return; var en = byId(S.enrollments, f.id.value), net = netPaid(S, en);
+  var keep = (+document.getElementById('tmKeep').value || 0) + (+document.getElementById('tmPen').value || 0), d = net - keep;
+  out.innerHTML = '<div>Gợi ý theo tiến độ: đã học khoảng <b>' + (document.getElementById('tmKeep').dataset.frac || 0) + '%</b> khóa. Học viên chịu <b>' + fmt(keep) + ' ₫</b>, đã đóng ròng ' + fmt(net) + ' ₫ → ' + (d > 0 ? '<b>trung tâm phải hoàn ' + fmt(d) + ' ₫</b>' : d < 0 ? '<b>còn phải thu ' + fmt(-d) + ' ₫</b>' : '<b>đã đủ, không phát sinh</b>') + '.</div>';
+}
+document.addEventListener('change', function (e) { if (e.target.id === 'stSel' || (e.target.name === 'date' && e.target.form && e.target.form.id === 'stf')) stSync(); });
+document.addEventListener('input', function (e) { if (e.target.id === 'tmKeep' || e.target.id === 'tmPen') { if (e.target.id === 'tmKeep') e.target.dataset.touched = 1; tmCalc(); } });
