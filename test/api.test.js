@@ -173,3 +173,38 @@ test('hành chính: nhân viên chỉ đặt được phòng họp, trùng lịc
   assert.strictEqual((await call(tvv, 'hcBook', { roomId: 'r4', date: '2026-12-22', from: '09:00', to: '10:00', title: 'Họp nhóm' })).status, 200);
   assert.strictEqual((await call(tvv, 'hcBook', { roomId: 'r4', date: '2026-12-22', from: '09:30', to: '10:30', title: 'Họp khác' })).status, 400);
 });
+
+test('hệ đào tạo: thêm được hệ mới, không xóa hệ đang có chương trình', async () => {
+  const ktt = await login('long.nv@rikkei.edu.vn');
+  let r = await call(ktt, 'ctHe', { name: 'Hệ doanh nghiệp', unit: 'khóa', groups: 'Upskill AI\nĐào tạo nội bộ' });
+  assert.strictEqual(r.status, 200);
+  const he = (await r.json()).state.heSystems.find((h) => h.name === 'Hệ doanh nghiệp');
+  assert.deepStrictEqual(he.groups, ['Upskill AI', 'Đào tạo nội bộ']);
+  assert.strictEqual((await call(ktt, 'ctProgram', { name: 'AI cho văn phòng', he: he.id, months: 2, price: 9000000 })).status, 200);
+  assert.strictEqual((await call(ktt, 'ctProgram', { name: 'Sai hệ', he: 'khong-co', months: 2, price: 1 })).status, 400);
+  assert.strictEqual((await call(ktt, 'ctHe', { act: 'del', id: he.id })).status, 400);
+  assert.strictEqual((await call(await login('mai.tt@rikkei.edu.vn'), 'ctHe', { name: 'Hệ lạ' })).status, 403);
+});
+
+test('kết nối dữ liệu: lấy từ nguồn mẫu, nhập có chọn dòng, không lộ token', async () => {
+  const admin = await login('admin@rikkei.edu.vn');
+  let r = await call(admin, 'intSource', { id: 'src1', kind: 'moodle', name: 'Moodle thật', url: 'https://lms.example.vn', courses: '3', token: 'bi-mat-123' });
+  assert.strictEqual(r.status, 200);
+  const st = await r.json(); const src = st.state.integrations.sources.find((x) => x.id === 'src1');
+  assert.strictEqual(src.cfg.token, undefined); assert.strictEqual(src.cfg.has_token, true);
+  assert.ok(!JSON.stringify(st).includes('bi-mat-123'));
+  const kt = await login('oanh.k@rikkei.edu.vn');
+  const pull = await fetch(base + '/api/connector/pull', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: kt }, body: JSON.stringify({ sourceId: 'src2' }) });
+  assert.strictEqual(pull.status, 200);
+  const { rows } = await pull.json(); assert.ok(rows.length >= 4);
+  const before = (await (await fetch(base + '/api/state', { headers: { Cookie: kt } })).json()).state.students.length;
+  r = await call(kt, 'intImport', { sourceId: 'src2', rows, pick: rows.map((x) => x._i).filter((i) => rows[i].name !== 'Đặng Thảo Vy') });
+  assert.strictEqual(r.status, 200, await r.clone().text());
+  const S = (await r.json()).state;
+  assert.strictEqual(S.students.length, before + 1, 'chỉ 1 học viên mới vì bỏ chọn 1 dòng');
+  assert.ok(S.students.some((s) => s.name === 'Phan Minh Khôi' && s.ext.src2 === 'rec21' && s.phone === '0912004771'));
+  assert.strictEqual(S.integrations.runs[0].errors, 1);
+  const tvv = await login('mai.tt@rikkei.edu.vn');
+  assert.strictEqual((await fetch(base + '/api/connector/pull', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: tvv }, body: JSON.stringify({ sourceId: 'src2' }) })).status, 403);
+  assert.strictEqual((await call(tvv, 'intImport', { sourceId: 'src2', rows })).status, 403);
+});

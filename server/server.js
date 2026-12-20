@@ -8,6 +8,7 @@ const D = require('../shared/domain.js');
 const store = require('./store.js');
 const auth = require('./auth.js');
 const { run, HttpError } = require('./actions.js');
+const connectors = require('./connectors.js');
 const { viewFor, publicUser } = require('./view.js');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -50,6 +51,10 @@ if (!S.audit) S.audit = [];
     D.seedHC(S);
     if (S.acct) { const O = D.hcOpening(S, S.acct.start); let tot = 0; Object.keys(O).forEach((k) => { S.acct.opening[k] = (S.acct.opening[k] || 0) + O[k]; tot += O[k]; }); S.acct.opening['4111'] = (S.acct.opening['4111'] || 0) - tot; S.hc.assets.forEach((a) => { if (a.buyDate >= S.acct.start) a.inBooks = false; }); }
     changed = true; console.log('Đã nâng cấp dữ liệu: thêm phân hệ Hành chính, hệ đào tạo dài hạn / ngắn hạn (v0.7.0).');
+  }
+  if (D.ensureCatalog(S)) {
+    ['admin', 'ktt', 'kt'].forEach((r) => { if (S.roles[r] && !S.roles[r].perms.includes('hv.import')) S.roles[r].perms.push('hv.import'); });
+    changed = true; console.log('Đã nâng cấp dữ liệu: danh mục hệ đào tạo tùy chỉnh, kết nối dữ liệu học viên (v0.8.0).');
   }
   if (changed) store.save(S);
 })();
@@ -134,6 +139,14 @@ async function handle(req, res) {
     S = draft; store.save(S);
     const me2 = S.users.find((u) => u.id === me.id);
     return send(res, 200, Object.assign({ ok: true }, r, { me: publicUser(me2), state: viewFor(S, me2) }));
+  }
+  if (p === '/api/connector/pull' && req.method === 'POST') {
+    // Lấy dữ liệu từ LMS / Lark Base, trả về để người dùng xem trước. Chưa ghi gì vào dữ liệu.
+    if (!D.userPerms(S, me)['hv.import']) throw new HttpError(403, 'Bạn không có quyền nhập học viên.');
+    const b = await readJson(req, 10e3); D.ensureCatalog(S);
+    const src = S.integrations.sources.find((x) => x.id === b.sourceId); if (!src) throw new HttpError(400, 'Không tìm thấy nguồn dữ liệu.');
+    let raw; try { raw = await connectors.pull(S, src); } catch (e) { throw new HttpError(e.status || 502, e.message); }
+    return send(res, 200, { sourceId: src.id, demo: !!src.demo, rows: D.normalizeRows(src.map, raw).slice(0, 2000), total: raw.length, fields: raw.length ? Object.keys(raw[0]) : [] });
   }
   if (p === '/api/export' && req.method === 'GET') {
     if (!D.userPerms(S, me)['sys.data']) throw new HttpError(403, 'Bạn không có quyền xuất dữ liệu.');

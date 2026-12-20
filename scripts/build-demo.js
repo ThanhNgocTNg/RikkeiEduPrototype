@@ -31,6 +31,7 @@ const backend = `
   function loadDb(){ if(mem) return mem; try { var t = localStorage.getItem(KEY); if(t){ mem = JSON.parse(t); return mem; } } catch(e){} return null; }
   var S = loadDb();
   if(S && S.settings && S.settings.brand === '#D7192D'){ S.settings.brand = '#0E7C66'; save(S); }
+  if(S && D.ensureCatalog(S)){ ['admin','ktt','kt'].forEach(function(r){ if(S.roles[r] && S.roles[r].perms.indexOf('hv.import')<0) S.roles[r].perms.push('hv.import'); }); save(S); }
   if(!S || !S.acct){ S = D.seed(); S.settings.demoMode = true; S.users.forEach(function(u){ u.passwordHash = auth.hashPassword(DEMO_PASSWORD); u.mustChangePassword = false; }); save(S); }
   var uid = null; try { uid = sessionStorage.getItem('rk-demo-uid'); } catch(e){}
   function setUid(v){ uid = v; try { v ? sessionStorage.setItem('rk-demo-uid', v) : sessionStorage.removeItem('rk-demo-uid'); } catch(e){} }
@@ -56,6 +57,13 @@ const backend = `
       catch(e){ if(!e.status) console.error(e); return [e.status || 500, {error: e.status ? e.message : 'Lỗi: ' + e.message}]; }
       S = draft; save(S); var m2 = me();
       return [200, Object.assign({ok:true}, r, {me:view.publicUser(m2), state:view.viewFor(S, m2)})];
+    }
+    if(p === '/api/connector/pull' && method === 'POST'){
+      // Bản xem thử không gọi được Moodle / Lark thật (trình duyệt chặn và không có token): luôn trả dữ liệu mẫu.
+      if(!D.userPerms(S, m)['hv.import']) return [403, {error:'Bạn không có quyền nhập học viên.'}];
+      var src = (S.integrations && S.integrations.sources || []).find(function(x){ return x.id === body.sourceId; }); if(!src) return [400, {error:'Không tìm thấy nguồn dữ liệu.'}];
+      var raw = D.demoPull(S, src, S.settings.today || new Date().toISOString().slice(0,10));
+      return [200, {sourceId:src.id, demo:true, simulated:!src.demo, rows:D.normalizeRows(src.map, raw), total:raw.length, fields:raw.length?Object.keys(raw[0]):[]}];
     }
     if(p === '/api/export') return [403, {error:'Bản xem thử không xuất được file.'}];
     return [404, {error:'API không tồn tại.'}];
@@ -103,6 +111,7 @@ window.__D = module.exports;
 <script>${safe(rd('public/js/dashboards.js'))}</script>
 <script>${safe(rd('public/js/qr.js'))}</script>
 <script>${safe(rd('public/js/hanhchinh.js'))}</script>
+<script>${safe(rd('public/js/ketnoi.js'))}</script>
 <script>
 /* Xuất file trong bản xem thử: dùng quyền "downloads" của trang Claude nếu có. */
 (function(){ var dl = null;

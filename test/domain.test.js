@@ -130,3 +130,20 @@ test('hành chính: khấu hao đủ nguyên giá, bút toán cuối kỳ cân, 
   assert.ok(cls, 'có buổi học trong tuần');
   assert.ok(D.bookingConflicts(S, { id: 'x', roomId: cls.roomId, date: cls.date, from: cls.from, to: cls.to }).length > 0);
 });
+
+test('hệ đào tạo là danh mục cấu hình; đọc bảng dán từ Excel; so khớp khi nhập học viên', () => {
+  const S = D.seed();
+  assert.deepStrictEqual(D.heList(S).map((h) => h.id), ['dh', 'nh']);
+  S.heSystems.push({ id: 'dn', name: 'Hệ doanh nghiệp', short: 'Doanh nghiệp', unit: 'khóa', groups: [], active: false });
+  assert.strictEqual(D.heList(S).length, 2); assert.strictEqual(D.heList(S, true).length, 3);
+  const t = D.parseTable('Họ và tên\tSĐT\tEmail\n"Trần, An"\t+84 909 000 117\tAN@X.VN\n\t\t\n');
+  assert.strictEqual(t.rows.length, 1);
+  const map = D.guessMap(t.headers); assert.deepStrictEqual(map, { name: 'Họ và tên', email: 'Email', phone: 'SĐT' });
+  const r = D.normalizeRows(map, t.rows)[0];
+  assert.strictEqual(r.name, 'Trần, An'); assert.strictEqual(r.phone, '0909000117'); assert.strictEqual(r.email, 'an@x.vn');
+  const known = S.students[0];
+  const plan = D.importPlan(S, 'csv', [r, { _i: 1, name: 'X', phone: D.normPhone(known.phone), email: '', extId: '', classCode: '', dob: '', lmsLast: '', lmsProgress: '', note: '' }, { _i: 2, name: '', email: 'sai', phone: '', extId: '', classCode: '', dob: '', lmsLast: '', lmsProgress: '', note: '' }]);
+  assert.deepStrictEqual(plan.map((x) => x.act), ['new', 'same', 'error']);
+  assert.strictEqual(plan[1].sid, known.id);
+  assert.strictEqual(D.flatVal([{ text: 'a@b.vn', type: 'text' }]), 'a@b.vn');
+});

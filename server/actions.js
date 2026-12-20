@@ -707,9 +707,10 @@ A.hcSettings = (c, f) => {
 /* ---------- Chương trình & lớp ---------- */
 A.ctProgram = (c, f) => {
   c.need('ct.edit'); const S = c.S, name = str(f.name, 150); if (!name) throw bad('Nhập tên chương trình.');
-  const he = f.he === 'dh' ? 'dh' : 'nh', months = int(f.months); if (!(months >= 1 && months <= 24)) throw bad('Thời lượng phân bổ doanh thu từ 1 đến 24 tháng.');
+  const H = D.heList(S, true).find((h) => h.id === f.he); if (!H) throw bad('Chọn hệ đào tạo.');
+  const he = H.id, months = int(f.months); if (!(months >= 1 && months <= 24)) throw bad('Thời lượng phân bổ doanh thu từ 1 đến 24 tháng.');
   const p = f.id ? byId(S.programs, f.id) : { id: uid('p') }; if (!p) throw bad('Không tìm thấy chương trình.');
-  Object.assign(p, { name, he, type: he === 'dh' ? 'Dài hạn' : 'Ngắn hạn', group: str(f.group, 60) || D.PROGRAM_GROUPS[he][0], partner: str(f.partner, 80), duration: str(f.duration, 60), unit: he === 'dh' ? 'học kỳ' : 'khóa', months, price: money(f.price, 'Học phí'), est: !!f.est, url: /^https:\/\//.test(f.url || '') ? str(f.url, 300) : '' });
+  Object.assign(p, { name, he, type: H.short, group: str(f.group, 60) || H.groups[0] || '', partner: str(f.partner, 80), duration: str(f.duration, 60), unit: H.unit || 'khóa', months, price: money(f.price, 'Học phí'), est: !!f.est, url: /^https:\/\//.test(f.url || '') ? str(f.url, 300) : '' });
   if (!f.id) S.programs.push(p); c.audit((f.id ? 'Sửa' : 'Thêm') + ' chương trình ' + name); return { msg: 'Đã lưu chương trình' };
 };
 A.ctClass = (c, f) => {
@@ -729,6 +730,72 @@ A.ctClass = (c, f) => {
     cl.schedule = sc;
   } else delete cl.schedule;
   if (!f.id) S.classes.push(cl); c.audit((f.id ? 'Sửa' : 'Thêm') + ' lớp ' + code); return { msg: 'Đã lưu lớp ' + code };
+};
+
+/* ---------- Danh mục hệ đào tạo (cấu hình riêng từng đơn vị) ---------- */
+A.ctHe = (c, f) => {
+  c.need('ct.edit'); const S = c.S; D.ensureCatalog(S); const L = S.heSystems;
+  if (f.act === 'del') {
+    const h = byId(L, f.id); if (!h) throw bad('Không tìm thấy hệ.');
+    if (S.programs.some((p) => D.programHe(p) === h.id)) throw bad('Hệ đang có chương trình. Chuyển chương trình sang hệ khác hoặc chọn "Ẩn" thay vì xóa.');
+    if (L.length <= 1) throw bad('Phải còn ít nhất một hệ.');
+    S.heSystems = L.filter((x) => x.id !== h.id); c.audit('Xóa hệ đào tạo ' + h.name); return { msg: 'Đã xóa ' + h.name };
+  }
+  const name = str(f.name, 60); if (!name) throw bad('Nhập tên hệ.');
+  if (L.some((x) => x.name.toLowerCase() === name.toLowerCase() && x.id !== f.id)) throw bad('Tên hệ đã có.');
+  const groups = String(f.groups || '').split(/\n|;/).map((g) => str(g, 60)).filter(Boolean).filter((g, i, a) => a.indexOf(g) === i).slice(0, 20);
+  const h = f.id ? byId(L, f.id) : { id: uid('he') }; if (!h) throw bad('Không tìm thấy hệ.');
+  const active = f.id ? !!f.active : true;
+  if (!active && L.filter((x) => x.active !== false && x.id !== h.id).length === 0) throw bad('Phải còn ít nhất một hệ đang dùng.');
+  Object.assign(h, { name, short: str(f.short, 20) || name.replace(/^Hệ\s+/i, ''), unit: ['khóa', 'học kỳ', 'tháng', 'năm học', 'buổi'].includes(f.unit) ? f.unit : 'khóa', desc: str(f.desc, 200), groups, active });
+  if (!f.id) L.push(h);
+  S.programs.forEach((p) => { if (D.programHe(p) === h.id) p.type = h.short; });
+  c.audit((f.id ? 'Sửa' : 'Thêm') + ' hệ đào tạo ' + name); return { msg: 'Đã lưu ' + name };
+};
+
+/* ---------- Kết nối dữ liệu học viên (LMS, Lark Base, Excel) ---------- */
+const INT_SECRETS = ['token', 'appSecret'];
+A.intSource = (c, f) => {
+  c.need('sys.settings'); const S = c.S; D.ensureCatalog(S); const I = S.integrations;
+  if (f.act === 'del') { const x = byId(I.sources, f.id); if (!x) throw bad('Không tìm thấy nguồn.'); I.sources = I.sources.filter((y) => y.id !== x.id); c.audit('Xóa nguồn dữ liệu ' + x.name); return { msg: 'Đã xóa nguồn' }; }
+  const kind = D.INT_KINDS[f.kind] && f.kind !== 'csv' ? f.kind : null; if (!kind) throw bad('Chọn loại nguồn (Moodle hoặc Lark Base).');
+  const name = str(f.name, 80); if (!name) throw bad('Nhập tên nguồn.');
+  const x = f.id ? byId(I.sources, f.id) : { id: uid('src'), kind, cfg: {}, map: Object.assign({}, D.INT_KINDS[kind].map), active: true }; if (!x) throw bad('Không tìm thấy nguồn.');
+  const cfg = {};
+  if (kind === 'moodle') {
+    cfg.url = str(f.url, 200).replace(/\/+$/, ''); if (!/^https:\/\/[^\s/]+/.test(cfg.url)) throw bad('Địa chỉ Moodle phải bắt đầu bằng https://');
+    cfg.courses = String(f.courses || '').split(/[,\s]+/).filter((v) => /^\d+$/.test(v)).slice(0, 50).join(', '); if (!cfg.courses) throw bad('Nhập ID khóa học Moodle (số, cách nhau dấu phẩy).');
+  } else {
+    cfg.domain = f.domain === 'open.feishu.cn' ? 'open.feishu.cn' : 'open.larksuite.com';
+    cfg.appId = str(f.appId, 64); cfg.appToken = str(f.appToken, 64); cfg.tableId = str(f.tableId, 64);
+    if (!cfg.appId || !cfg.appToken || !/^tbl\w+$/.test(cfg.tableId)) throw bad('Nhập App ID, app_token của Base và table_id (bắt đầu bằng tbl).');
+  }
+  INT_SECRETS.forEach((k) => { if (f[k]) cfg[k] = str(f[k], 200); else if (x.cfg && x.cfg[k]) cfg[k] = x.cfg[k]; else cfg[k] = ''; });
+  D.INT_FIELDS.forEach((fl) => { if (f['m_' + fl[0]] !== undefined) x.map[fl[0]] = str(f['m_' + fl[0]], 60); });
+  Object.assign(x, { name, kind, cfg, demo: false, active: true });
+  if (!f.id) I.sources.push(x);
+  c.audit((f.id ? 'Sửa' : 'Thêm') + ' nguồn dữ liệu ' + name); return { msg: 'Đã lưu nguồn ' + name };
+};
+A.intImport = (c, f) => {
+  c.need('hv.import'); const S = c.S; D.ensureCatalog(S); const I = S.integrations;
+  const src = f.sourceId === 'csv' ? { id: 'csv', name: str(f.fileName, 80) || 'File Excel / CSV', kind: 'csv' } : byId(I.sources, f.sourceId); if (!src) throw bad('Không tìm thấy nguồn dữ liệu.');
+  if (!Array.isArray(f.rows) || !f.rows.length) throw bad('Không có dòng nào để nhập.'); if (f.rows.length > 2000) throw bad('Tối đa 2.000 dòng mỗi lần.');
+  const rows = f.rows.map((r, i) => { const o = { _i: i }; D.INT_FIELDS.forEach((fl) => { o[fl[0]] = fl[0] === 'lmsProgress' ? (Number.isFinite(int(r[fl[0]])) && r[fl[0]] !== '' && r[fl[0]] !== null ? Math.max(0, Math.min(100, int(r[fl[0]]))) : '') : str(r[fl[0]], fl[0] === 'note' ? 300 : 120); }); o.email = o.email.toLowerCase(); o.phone = D.normPhone(o.phone); if (!DATE.test(o.dob)) o.dob = ''; if (!DATE.test(o.lmsLast)) o.lmsLast = ''; return o; });
+  const pick = new Set((Array.isArray(f.pick) ? f.pick : rows.map((r) => r._i)).map(Number));
+  const plan = D.importPlan(S, src.id, rows), cnt = { new: 0, update: 0, same: 0, error: 0, skip: 0 }, at = today(S);
+  plan.forEach((x) => {
+    if (!pick.has(x.r._i)) { cnt.skip++; return; } if (x.act === 'error' || x.act === 'same') { cnt[x.act]++; return; }
+    const r = x.r; let s;
+    if (x.act === 'new') { s = { id: uid('s'), code: 'HV' + String(900 + S.students.length + 1).padStart(5, '0'), name: r.name, phone: r.phone, email: r.email, source: src.kind === 'moodle' ? 'LMS' : src.kind === 'lark' ? 'Lark Base' : 'Nhập file', ext: {}, importedAt: at, note: r.note }; S.students.push(s); }
+    else { s = byId(S.students, x.sid); if (!s.email && r.email) s.email = r.email; if (!s.phone && r.phone) s.phone = r.phone; if (!s.ext) s.ext = {}; }
+    if (r.dob && !s.dob) s.dob = r.dob; if (r.extId) s.ext[src.id] = String(r.extId); if (x.cls && !s.wantClass && !S.enrollments.some((e) => e.studentId === s.id && e.classId === x.cls)) s.wantClass = x.cls;
+    if (r.lmsLast || r.lmsProgress !== '') s.lms = { last: r.lmsLast || (s.lms && s.lms.last) || '', progress: r.lmsProgress !== '' ? r.lmsProgress : (s.lms && s.lms.progress), from: src.name, at };
+    cnt[x.act]++;
+  });
+  I.runs.unshift({ id: uid('run'), date: at, by: c.me.name, source: src.name, kind: src.kind, total: rows.length, created: cnt.new, updated: cnt.update, same: cnt.same, errors: cnt.error, skipped: cnt.skip });
+  I.runs = I.runs.slice(0, 50); if (src.id !== 'csv') src.lastRun = at;
+  c.audit('Nhập học viên từ ' + src.name + ': ' + cnt.new + ' mới, ' + cnt.update + ' cập nhật');
+  return { msg: 'Đã nhập từ ' + src.name + ': ' + cnt.new + ' học viên mới, ' + cnt.update + ' cập nhật' + (cnt.error ? ', ' + cnt.error + ' dòng lỗi bỏ qua' : '') };
 };
 
 function run(S, me, type, payload) {

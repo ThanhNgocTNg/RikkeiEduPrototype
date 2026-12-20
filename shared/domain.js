@@ -32,12 +32,127 @@ var PROGRAMS_SEED = [
   {id:'p17',he:'nh',group:'Thị trường Nhật & ngoại ngữ',partner:'Xueba',name:'Tiếng Trung thực chiến (Xueba)',type:'Ngắn hạn',duration:'khoảng 3 tháng',unit:'khóa',months:3,price:8000000,est:true,url:'https://xueba.edu.vn/'}
 ];
 function programHe(p){ return p && (p.he || (p.type==='Dài hạn'?'dh':'nh')); }
+/* Danh mục hệ đào tạo – là CẤU HÌNH của từng đơn vị (S.heSystems), thêm / sửa / ẩn được. HE_SEED là mặc định cho Rikkei Education. */
+var HE_SEED = [
+  {id:'dh', name:'Hệ dài hạn', short:'Dài hạn', unit:'học kỳ', desc:HE_DESC.dh, groups:PROGRAM_GROUPS.dh.slice(), active:true},
+  {id:'nh', name:'Hệ ngắn hạn', short:'Ngắn hạn', unit:'khóa', desc:HE_DESC.nh, groups:PROGRAM_GROUPS.nh.slice(), active:true}];
+function heList(S, all){ var L=(S && S.heSystems && S.heSystems.length) ? S.heSystems : HE_SEED; return all ? L : L.filter(function(h){ return h.active!==false; }); }
+function heOf(S, id){ return heList(S,true).find(function(h){ return h.id===id; }) || {id:id, name:id||'Chưa phân hệ', short:id||'?', unit:'khóa', desc:'', groups:[], active:true}; }
+/* Hệ của một lớp (qua chương trình) */
+function classHe(S, c){ var p=c && S.programs.find(function(x){ return x.id===c.programId; }); return programHe(p); }
+/* Chuẩn hóa dữ liệu cũ: thêm danh mục hệ, nguồn kết nối mẫu. Gọi được nhiều lần. */
+function ensureCatalog(S){
+  var changed=false;
+  if(!S.heSystems || !S.heSystems.length){ S.heSystems = HE_SEED.map(function(h){ return Object.assign({}, h, {groups:h.groups.slice()}); }); changed=true; }
+  if(!S.integrations){ S.integrations = {sources: INT_SOURCES_SEED.map(function(x){ return JSON.parse(JSON.stringify(x)); }), runs:[]}; changed=true; }
+  S.students.forEach(function(s){ if(!s.ext){ s.ext={}; changed=true; } });
+  return changed;
+}
+
+/* ====================== KẾT NỐI DỮ LIỆU HỌC VIÊN TỪ HỆ THỐNG KHÁC ======================
+   Nguồn: LMS Moodle (Web service REST), Lark Base (Bitable Open API), file Excel / CSV (dán hoặc tải lên).
+   Mọi nguồn đều đi qua 1 đường: dòng thô → ghép cột (map) → dòng chuẩn → so khớp học viên hiện có → người dùng duyệt → nhập. */
+var INT_FIELDS = [
+  ['name','Họ tên',true],['email','Email'],['phone','Số điện thoại'],['extId','Mã ở hệ thống nguồn'],
+  ['classCode','Mã lớp'],['dob','Ngày sinh'],['lmsLast','Lần cuối vào LMS'],['lmsProgress','Tiến độ học (%)'],['note','Ghi chú']];
+var INT_KINDS = {
+  moodle:{name:'LMS Moodle', desc:'Lấy học viên đã ghi danh vào các khóa trên Moodle qua Web service (token), kèm lần cuối truy cập để cảnh báo học viên bỏ học.',
+    map:{name:'fullname', email:'email', phone:'phone1', extId:'id', classCode:'course', lmsLast:'lastaccess', lmsProgress:'progress'}},
+  lark:{name:'Lark Base', desc:'Đọc bảng học viên trên Lark Base (Bitable) qua ứng dụng nội bộ Lark (App ID / App Secret).',
+    map:{name:'Họ tên', email:'Email', phone:'Số điện thoại', extId:'record_id', classCode:'Lớp', dob:'Ngày sinh', note:'Ghi chú'}},
+  csv:{name:'File Excel / CSV', desc:'Dán bảng copy từ Excel, Google Sheets, Lark Base hoặc tải file .csv.', map:{}}};
+var INT_SOURCES_SEED = [
+  {id:'src1', kind:'moodle', name:'Moodle – lms.rikkei.edu.vn (mẫu)', demo:true, cfg:{url:'https://lms.rikkei.edu.vn', courses:'12, 15', token:''}, map:INT_KINDS.moodle.map, active:true},
+  {id:'src2', kind:'lark', name:'Lark Base – Bảng tuyển sinh (mẫu)', demo:true, cfg:{domain:'open.larksuite.com', appId:'', appSecret:'', appToken:'', tableId:''}, map:INT_KINDS.lark.map, active:true}];
+/* Đoán cột từ tiêu đề (file CSV / bảng dán) */
+var INT_GUESS = {name:/^(h[oọ]( và)? t[eê]n|t[eê]n h[oọ]c vi[eê]n|full ?name|name|t[eê]n)$/i, email:/^e-?mail/i, phone:/(s[oố] )?đi[eệ]n tho[aạ]i|sđt|sdt|phone|mobile/i,
+  extId:/^(m[aã] (h[oọ]c vi[eê]n|hv)|student ?id|id|m[aã])$/i, classCode:/^(m[aã] )?l[oớ]p|class|course|kh[oó]a/i, dob:/ng[aà]y sinh|dob|birth/i, lmsLast:/truy c[aậ]p|last ?access/i, lmsProgress:/ti[eế]n đ[oộ]|progress/i, note:/ghi ch[uú]|note/i};
+function guessMap(headers){ var m={}; INT_FIELDS.forEach(function(f){ var h=headers.find(function(x){ return INT_GUESS[f[0]] && INT_GUESS[f[0]].test(String(x).trim()); }); if(h!==undefined) m[f[0]]=h; }); return m; }
+/* Tách CSV / TSV (dán từ Excel là TSV). Hỗ trợ ngoặc kép, dấu phân cách , ; hoặc tab. */
+function parseTable(text){
+  text=String(text||'').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n'); var first=text.split('\n')[0]||'';
+  var sep = first.indexOf('\t')>=0 ? '\t' : (first.split(';').length>first.split(',').length ? ';' : ',');
+  var rows=[], row=[], cell='', q=false;
+  for(var i=0;i<text.length;i++){ var ch=text[i];
+    if(q){ if(ch==='"'){ if(text[i+1]==='"'){ cell+='"'; i++; } else q=false; } else cell+=ch; continue; }
+    if(ch==='"' && cell==='') q=true; else if(ch===sep){ row.push(cell); cell=''; } else if(ch==='\n'){ row.push(cell); rows.push(row); row=[]; cell=''; } else cell+=ch; }
+  if(cell!=='' || row.length){ row.push(cell); rows.push(row); }
+  rows=rows.filter(function(r){ return r.some(function(c){ return String(c).trim()!==''; }); });
+  if(!rows.length) return {headers:[], rows:[]};
+  var headers=rows[0].map(function(h,i){ return String(h).trim()||('Cột '+(i+1)); });
+  return {headers:headers, rows:rows.slice(1).map(function(r){ var o={}; headers.forEach(function(h,i){ o[h]=r[i]!==undefined?String(r[i]).trim():''; }); return o; })};
+}
+/* Giá trị ô Lark có thể là chuỗi, số, mảng [{text}], {text}, số điện thoại, ngày (ms) */
+function flatVal(v){ if(v===null||v===undefined) return ''; if(Array.isArray(v)) return v.map(flatVal).filter(Boolean).join(', '); if(typeof v==='object') return flatVal(v.text!==undefined?v.text:v.name!==undefined?v.name:v.value!==undefined?v.value:v.link||''); return String(v).trim(); }
+function normPhone(p){ var d=String(p||'').replace(/[^\d+]/g,''); if(/^\+?84/.test(d)) d='0'+d.replace(/^\+?84/,''); return d.replace(/\D/g,''); }
+function normDate(v, field){ if(v==='') return ''; var n=Number(v);
+  if(/^\d{9,13}$/.test(String(v))){ var ms = n>1e11 ? n : n*1000; return n===0 ? '' : new Date(ms).toISOString().slice(0,10); }
+  var m=String(v).match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/); if(m) return m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);
+  m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[0] : ''; }
+/* Dòng thô → dòng chuẩn theo bảng ghép cột */
+function normalizeRows(map, raw){
+  return (raw||[]).map(function(r, i){
+    var o={_i:i}; INT_FIELDS.forEach(function(f){ var k=map[f[0]]; o[f[0]] = k ? flatVal(r[k]) : ''; });
+    o.name=o.name.replace(/\s+/g,' '); o.email=o.email.toLowerCase(); o.phone=normPhone(o.phone); o.dob=normDate(o.dob); o.lmsLast=normDate(o.lmsLast);
+    var pg=parseFloat(String(o.lmsProgress).replace('%','').replace(',','.')); o.lmsProgress = isFinite(pg) ? Math.max(0,Math.min(100,Math.round(pg))) : '';
+    return o; });
+}
+function findStudent(S, srcId, r){
+  if(r.extId){ var a=S.students.find(function(s){ return s.ext && s.ext[srcId]===String(r.extId); }); if(a) return {s:a, by:'mã nguồn'}; }
+  if(r.email){ var b=S.students.find(function(s){ return (s.email||'').toLowerCase()===r.email; }); if(b) return {s:b, by:'email'}; }
+  if(r.phone && r.phone.length>=9){ var c=S.students.find(function(s){ return normPhone(s.phone)===r.phone; }); if(c) return {s:c, by:'SĐT'}; }
+  return null;
+}
+/* Kế hoạch nhập: mỗi dòng → new / update / same / error; không ghi đè họ tên đã có, chỉ bổ sung trường trống + cập nhật số liệu LMS */
+function importPlan(S, srcId, rows){
+  var seen={};
+  return rows.map(function(r){
+    var key=r.email||r.phone||r.extId, out={r:r, act:'new', diff:[], by:'', sid:'', cls:''};
+    if(!r.name && !(r.email||r.phone||r.extId)){ out.act='error'; out.err='Dòng trống'; return out; }
+    if(r.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email)){ out.act='error'; out.err='Email sai định dạng'; return out; }
+    if(key && seen[key]){ out.act='error'; out.err='Trùng với dòng '+(seen[key])+' trong file'; return out; } if(key) seen[key]=r._i+1;
+    var c = r.classCode && S.classes.find(function(x){ return x.code.toUpperCase()===String(r.classCode).toUpperCase(); }); if(c) out.cls=c.id;
+    var f=findStudent(S, srcId, r);
+    if(!f){ if(!r.name){ out.act='error'; out.err='Thiếu họ tên'; } return out; }
+    out.sid=f.s.id; out.by=f.by; out.act='update';
+    if(r.email && !f.s.email) out.diff.push('email'); if(r.phone && !f.s.phone) out.diff.push('SĐT'); if(r.dob && !f.s.dob) out.diff.push('ngày sinh');
+    if(r.extId && !(f.s.ext && f.s.ext[srcId])) out.diff.push('liên kết nguồn');
+    var L=(f.s.lms||{});
+    if(r.lmsLast && r.lmsLast!==L.last) out.diff.push('lần cuối vào LMS'); if(r.lmsProgress!=='' && r.lmsProgress!==L.progress) out.diff.push('tiến độ');
+    if(!out.diff.length) out.act='same';
+    return out; });
+}
+/* Học viên có dữ liệu LMS nhưng lâu không vào học (nguy cơ bỏ học) */
+function lmsInactive(S, today, days){
+  return S.students.filter(function(s){ return s.lms && s.lms.last && daysBetween(s.lms.last, today)>=days && S.enrollments.some(function(e){ return e.studentId===s.id && e.status==='Đang học'; }); })
+    .map(function(s){ return {s:s, days:daysBetween(s.lms.last, today)}; }).sort(function(a,b){ return b.days-a.days; });
+}
+/* Dữ liệu giả lập cho nguồn mẫu (demo:true) – bản xem thử không gọi được hệ thống ngoài. Lấy vài học viên có thật để minh họa so khớp + vài người mới. */
+function demoPull(S, src, today){
+  today=today||new Date().toISOString().slice(0,10);
+  var act=S.enrollments.filter(function(e){ return e.status==='Đang học'; }).slice(0,6), raw=[];
+  var lastTs=function(d){ return Math.floor(new Date(addDaysISO(today,-d)+'T09:00:00Z').getTime()/1000); };
+  if(src.kind==='moodle'){
+    act.forEach(function(e,i){ var s=S.students.find(function(x){return x.id===e.studentId;}), c=S.classes.find(function(x){return x.id===e.classId;});
+      raw.push({id:String(2000+i), fullname:s.name, email:slugMail(s.name), phone1:s.phone, course:c.code, lastaccess:lastTs([1,3,22,0,30,2][i]||5), progress:[68,45,12,80,8,55][i]||40}); });
+    raw.push({id:'2101', fullname:'Trịnh Gia Huy', email:'huy.tg@gmail.com', phone1:'0903 456 112', course:(S.classes[0]||{}).code||'', lastaccess:lastTs(0), progress:5});
+    raw.push({id:'2102', fullname:'Lê Ngọc Ánh', email:'anh.ln@gmail.com', phone1:'0917 220 845', course:(S.classes[1]||{}).code||'', lastaccess:lastTs(2), progress:9});
+  } else {
+    act.slice(0,3).forEach(function(e,i){ var s=S.students.find(function(x){return x.id===e.studentId;}), c=S.classes.find(function(x){return x.id===e.classId;});
+      raw.push({record_id:'rec'+(i+11), 'Họ tên':s.name, 'Email':[{text:slugMail(s.name),type:'text'}], 'Số điện thoại':s.phone, 'Lớp':c.code, 'Ngày sinh':Date.UTC(2003,i,15), 'Ghi chú':'Đã ghi danh'}); });
+    raw.push({record_id:'rec21', 'Họ tên':'Phan Minh Khôi', 'Email':[{text:'khoi.pm@gmail.com',type:'text'}], 'Số điện thoại':'+84 912 004 771', 'Lớp':'', 'Ngày sinh':Date.UTC(2004,4,2), 'Ghi chú':'Lead từ hội thảo AI, hẹn tư vấn'});
+    raw.push({record_id:'rec22', 'Họ tên':'Đặng Thảo Vy', 'Email':[{text:'vy.dt@gmail.com',type:'text'}], 'Số điện thoại':'0988 113 650', 'Lớp':'', 'Ngày sinh':Date.UTC(2002,10,21), 'Ghi chú':'Quan tâm hệ dài hạn PTIT'});
+    raw.push({record_id:'rec23', 'Họ tên':'', 'Email':[{text:'sai-email',type:'text'}], 'Số điện thoại':'', 'Lớp':'', 'Ngày sinh':'', 'Ghi chú':'Dòng lỗi để minh họa'});
+  }
+  return raw;
+}
+function slugMail(name){ var t=String(name).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase().split(/\s+/); return (t[t.length-1]+'.'+t.slice(0,-1).map(function(w){return w[0];}).join(''))+'@gmail.com'; }
 var BONUS_TYPES = ['Lương vượt KPI / TOP xuất sắc','Lương thưởng bù cuối năm','Phụ cấp quản lý team / công việc đặc thù'];
 
 /* ----- Phân quyền ----- */
 var PERMS = [
   ['Tổng quan',[['dash.view','Xem tổng quan điều hành']]],
-  ['Học viên & công nợ',[['hv.view','Xem học viên & công nợ'],['hv.all','Xem học viên của mọi tư vấn viên'],['hv.enroll','Ghi danh học viên'],['hv.receipt','Tạo phiếu thu'],['hv.status','Đổi trạng thái học viên'],['hv.refund','Hoàn học phí'],['ct.edit','Quản lý chương trình, lớp, học phí']]],
+  ['Học viên & công nợ',[['hv.view','Xem học viên & công nợ'],['hv.all','Xem học viên của mọi tư vấn viên'],['hv.enroll','Ghi danh học viên'],['hv.receipt','Tạo phiếu thu'],['hv.status','Đổi trạng thái học viên'],['hv.refund','Hoàn học phí'],['ct.edit','Quản lý hệ đào tạo, chương trình, lớp, học phí'],['hv.import','Nhập / đồng bộ học viên từ LMS, Lark Base, Excel']]],
   ['Hoa hồng tư vấn',[['hh.view','Xem hoa hồng'],['hh.all','Xem hoa hồng của mọi người'],['hh.approve','Duyệt hoa hồng']]],
   ['Nhân sự & lương',[['ns.view','Xem hồ sơ nhân sự'],['ns.edit','Thêm / sửa hồ sơ nhân sự'],['ph.view','Xem phân hạng tháng'],['ph.edit','Nhập KPI, điều chỉnh hạng'],['ph.lock','Chốt / mở lại phân hạng'],['bl.view','Xem bảng lương'],['bl.export','Xuất bảng lương'],['p3.view','Xem thưởng P3 & phạt'],['p3.create','Tạo đợt P3, ghi phạt'],['p3.approve','Duyệt đợt P3'],['cc.view','Xem cơ chế lương'],['cc.edit','Soạn bản nháp cơ chế lương'],['cc.activate','Duyệt & kích hoạt cơ chế lương']]],
   ['Tài chính – Kế toán',[['kt.view','Xem chứng từ, sổ quỹ, tiền gửi, công nợ'],['kt.voucher','Lập / sửa chứng từ (chưa ghi sổ)'],['kt.post','Ghi sổ / bỏ ghi chứng từ'],['kt.close','Nghiệp vụ cuối kỳ: phân bổ doanh thu, hạch toán lương, kết chuyển lãi lỗ'],['kt.lock','Khóa / mở khóa sổ kỳ kế toán'],['kt.report','Xem sổ sách & báo cáo tài chính'],['kt.catalog','Sửa danh mục kế toán (tài khoản, ngân hàng, nhà cung cấp, khách hàng)']]],
@@ -49,8 +164,8 @@ function seedAuth(S){
   S.roles = {
     admin:{name:'Quản trị viên',locked:true,desc:'Toàn quyền, quản lý tài khoản',perms:allPerms()},
     bgd:{name:'Ban giám đốc',desc:'Xem toàn bộ, duyệt hoa hồng, P3, phân hạng, cơ chế lương',perms:['dash.view','hv.view','hv.all','hh.view','hh.all','hh.approve','ns.view','ph.view','ph.lock','bl.view','bl.export','p3.view','p3.approve','cc.view','cc.activate','sys.audit','kt.view','kt.report','hc.view','hc.request','hc.approve3']},
-    ktt:{name:'Kế toán trưởng',desc:'Học phí, hoa hồng, ghi sổ, cuối kỳ, khóa sổ kế toán',perms:['dash.view','hv.view','hv.all','hv.enroll','hv.receipt','hv.status','hv.refund','ct.edit','hh.view','hh.all','hh.approve','bl.view','bl.export','p3.view','cc.view','sys.settings','sys.audit','kt.view','kt.voucher','kt.post','kt.close','kt.lock','kt.report','kt.catalog','hc.view','hc.request','hc.approve1']},
-    kt:{name:'Kế toán viên',desc:'Ghi danh, thu tiền, lập chứng từ thu chi (chưa ghi sổ)',perms:['hv.view','hv.all','hv.enroll','hv.receipt','hv.status','hh.view','hh.all','kt.view','kt.voucher','kt.report','hc.request']},
+    ktt:{name:'Kế toán trưởng',desc:'Học phí, hoa hồng, ghi sổ, cuối kỳ, khóa sổ kế toán',perms:['dash.view','hv.view','hv.all','hv.enroll','hv.receipt','hv.status','hv.refund','ct.edit','hh.view','hh.all','hh.approve','bl.view','bl.export','p3.view','cc.view','sys.settings','sys.audit','kt.view','kt.voucher','kt.post','kt.close','kt.lock','kt.report','kt.catalog','hc.view','hc.request','hc.approve1','hv.import']},
+    kt:{name:'Kế toán viên',desc:'Ghi danh, thu tiền, lập chứng từ thu chi (chưa ghi sổ)',perms:['hv.view','hv.all','hv.enroll','hv.receipt','hv.status','hh.view','hh.all','kt.view','kt.voucher','kt.report','hc.request','hv.import']},
     hcns:{name:'Trưởng phòng HCNS',desc:'Nhân sự, phân hạng, bảng lương, soạn cơ chế lương',perms:['dash.view','ns.view','ns.edit','ph.view','ph.edit','ph.lock','bl.view','bl.export','p3.view','p3.create','cc.view','cc.edit','hh.view','hh.all','hc.view','hc.request','hc.asset','hc.stock','hc.room','hc.contract','hc.buy','hc.approve1','hc.approve2']},
     cb:{name:'Chuyên viên C&B',desc:'Hồ sơ, KPI, bảng lương (không chốt, không duyệt)',perms:['ns.view','ns.edit','ph.view','ph.edit','bl.view','p3.view','p3.create','cc.view','hc.request']},
     tk:{name:'Trưởng khối',desc:'Nhập KPI, điều chỉnh hạng; duyệt đề nghị cấp phát, đề xuất mua cấp 1',perms:['ph.view','ph.edit','hc.request','hc.approve1']},
@@ -174,6 +289,7 @@ function seed(){
   seedAuth(S);
   seedHC(S);
   seedAcct(S);
+  ensureCatalog(S);
   return S;
 }
 
@@ -900,4 +1016,4 @@ function seedAcct(S){
   return S;
 }
 
-if(typeof module!=='undefined'&&module.exports){ module.exports={ASSET_STATUS:ASSET_STATUS,ASSET_GROUPS:ASSET_GROUPS,ROOM_TYPES:ROOM_TYPES,CONTRACT_TYPES:CONTRACT_TYPES,INCIDENT_STATUS:INCIDENT_STATUS,PURCHASE_KINDS:PURCHASE_KINDS,DOW:DOW,APPROVER:APPROVER,ym:ym,monthsBetween:monthsBetween,hcNo:hcNo,hcRoom:hcRoom,hcItem:hcItem,isTscd:isTscd,depStart:depStart,depMonthly:depMonthly,depTo:depTo,depInMonth:depInMonth,assetBook:assetBook,depSchedule:depSchedule,assetAcc:assetAcc,hcCostAcc:hcCostAcc,deptBlock:deptBlock,avgPrice:avgPrice,stock:stock,lowStock:lowStock,issueValue:issueValue,nxt:nxt,deptUsage:deptUsage,purchaseTotal:purchaseTotal,approvalLevels:approvalLevels,contractNext:contractNext,contractAlerts:contractAlerts,addDaysISO:addDaysISO,maintDue:maintDue,classSessions:classSessions,roomEvents:roomEvents,overlaps:overlaps,bookingConflicts:bookingConflicts,auditResult:auditResult,buildHcVoucher:buildHcVoucher,purchaseVoucher:purchaseVoucher,contractVoucher:contractVoucher,hcCosts:hcCosts,seedHC:seedHC,hcOpening:hcOpening,HE:HE,HE_DESC:HE_DESC,PROGRAM_GROUPS:PROGRAM_GROUPS,PROGRAMS_SEED:PROGRAMS_SEED,programHe:programHe,TRANSITIONS:TRANSITIONS,QUIT_REASONS:QUIT_REASONS,AGING:AGING,statusEvents:statusEvents,studentStats:studentStats,receivableAging:receivableAging,upcomingDue:upcomingDue,debtBy:debtBy,financeTrend:financeTrend,expenseMix:expenseMix,collectedByProgram:collectedByProgram,BLOCKS:BLOCKS,STATUSES:STATUSES,PLANS:PLANS,BONUS_TYPES:BONUS_TYPES,PERMS:PERMS,allPerms:allPerms,seed:seed,seedAuth:seedAuth,userPerms:userPerms,visibleEnrollment:visibleEnrollment,addMonths:addMonths,daysBetween:daysBetween,prevMonth:prevMonth,makeInstallments:makeInstallments,netPaid:netPaid,grossPaid:grossPaid,enrollmentState:enrollmentState,commissions:commissions,policyFor:policyFor,lookup:lookup,proposeRank:proposeRank,rankRow:rankRow,pitTax:pitTax,payroll:payroll,ACCOUNTS:ACCOUNTS,VTYPES:VTYPES,REASONS:REASONS,PARTNER_KINDS:PARTNER_KINDS,COST_ACC:COST_ACC,BH_RATES:BH_RATES,SYS_SOURCES:SYS_SOURCES,monthEnd:monthEnd,acctOf:acctOf,isLeaf:isLeaf,accNature:accNature,partnerReq:partnerReq,isLocked:isLocked,partnerName:partnerName,nextNo:nextNo,voucherTotal:voucherTotal,autoVouchers:autoVouchers,allVouchers:allVouchers,postedLines:postedLines,balances:balances,accBalance:accBalance,accountBook:accountBook,partnerLedger:partnerLedger,negativeMoney:negativeMoney,revenueSchedule:revenueSchedule,buildAllocation:buildAllocation,buildPayrollVoucher:buildPayrollVoucher,buildSalaryPayment:buildSalaryPayment,buildClosing:buildClosing,putSystemVoucher:putSystemVoucher,sysVoucher:sysVoucher,incomeStatement:incomeStatement,seedAcct:seedAcct,periodActivity:periodActivity}; }
+if(typeof module!=='undefined'&&module.exports){ module.exports={ASSET_STATUS:ASSET_STATUS,ASSET_GROUPS:ASSET_GROUPS,ROOM_TYPES:ROOM_TYPES,CONTRACT_TYPES:CONTRACT_TYPES,INCIDENT_STATUS:INCIDENT_STATUS,PURCHASE_KINDS:PURCHASE_KINDS,DOW:DOW,APPROVER:APPROVER,ym:ym,monthsBetween:monthsBetween,hcNo:hcNo,hcRoom:hcRoom,hcItem:hcItem,isTscd:isTscd,depStart:depStart,depMonthly:depMonthly,depTo:depTo,depInMonth:depInMonth,assetBook:assetBook,depSchedule:depSchedule,assetAcc:assetAcc,hcCostAcc:hcCostAcc,deptBlock:deptBlock,avgPrice:avgPrice,stock:stock,lowStock:lowStock,issueValue:issueValue,nxt:nxt,deptUsage:deptUsage,purchaseTotal:purchaseTotal,approvalLevels:approvalLevels,contractNext:contractNext,contractAlerts:contractAlerts,addDaysISO:addDaysISO,maintDue:maintDue,classSessions:classSessions,roomEvents:roomEvents,overlaps:overlaps,bookingConflicts:bookingConflicts,auditResult:auditResult,buildHcVoucher:buildHcVoucher,purchaseVoucher:purchaseVoucher,contractVoucher:contractVoucher,hcCosts:hcCosts,seedHC:seedHC,hcOpening:hcOpening,HE:HE,HE_DESC:HE_DESC,HE_SEED:HE_SEED,heList:heList,heOf:heOf,classHe:classHe,ensureCatalog:ensureCatalog,INT_FIELDS:INT_FIELDS,INT_KINDS:INT_KINDS,INT_SOURCES_SEED:INT_SOURCES_SEED,guessMap:guessMap,parseTable:parseTable,flatVal:flatVal,normPhone:normPhone,normDate:normDate,normalizeRows:normalizeRows,findStudent:findStudent,importPlan:importPlan,lmsInactive:lmsInactive,demoPull:demoPull,PROGRAM_GROUPS:PROGRAM_GROUPS,PROGRAMS_SEED:PROGRAMS_SEED,programHe:programHe,TRANSITIONS:TRANSITIONS,QUIT_REASONS:QUIT_REASONS,AGING:AGING,statusEvents:statusEvents,studentStats:studentStats,receivableAging:receivableAging,upcomingDue:upcomingDue,debtBy:debtBy,financeTrend:financeTrend,expenseMix:expenseMix,collectedByProgram:collectedByProgram,BLOCKS:BLOCKS,STATUSES:STATUSES,PLANS:PLANS,BONUS_TYPES:BONUS_TYPES,PERMS:PERMS,allPerms:allPerms,seed:seed,seedAuth:seedAuth,userPerms:userPerms,visibleEnrollment:visibleEnrollment,addMonths:addMonths,daysBetween:daysBetween,prevMonth:prevMonth,makeInstallments:makeInstallments,netPaid:netPaid,grossPaid:grossPaid,enrollmentState:enrollmentState,commissions:commissions,policyFor:policyFor,lookup:lookup,proposeRank:proposeRank,rankRow:rankRow,pitTax:pitTax,payroll:payroll,ACCOUNTS:ACCOUNTS,VTYPES:VTYPES,REASONS:REASONS,PARTNER_KINDS:PARTNER_KINDS,COST_ACC:COST_ACC,BH_RATES:BH_RATES,SYS_SOURCES:SYS_SOURCES,monthEnd:monthEnd,acctOf:acctOf,isLeaf:isLeaf,accNature:accNature,partnerReq:partnerReq,isLocked:isLocked,partnerName:partnerName,nextNo:nextNo,voucherTotal:voucherTotal,autoVouchers:autoVouchers,allVouchers:allVouchers,postedLines:postedLines,balances:balances,accBalance:accBalance,accountBook:accountBook,partnerLedger:partnerLedger,negativeMoney:negativeMoney,revenueSchedule:revenueSchedule,buildAllocation:buildAllocation,buildPayrollVoucher:buildPayrollVoucher,buildSalaryPayment:buildSalaryPayment,buildClosing:buildClosing,putSystemVoucher:putSystemVoucher,sysVoucher:sysVoucher,incomeStatement:incomeStatement,seedAcct:seedAcct,periodActivity:periodActivity}; }

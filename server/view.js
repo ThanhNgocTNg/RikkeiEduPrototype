@@ -32,6 +32,11 @@ function viewFor(S, me) {
       incidents: H.incidents.filter((i) => i.by === me.id), bookings: H.bookings.map((b) => ({ id: b.id, roomId: b.roomId, date: b.date, from: b.from, to: b.to, title: b.title, by: b.by })),
       moves: [], quotas: {}, contracts: [], audits: [], maint: [] };
   }
+  if (out.integrations) {
+    // Không bao giờ gửi token / App Secret xuống trình duyệt, chỉ báo là đã nhập hay chưa
+    out.integrations.sources.forEach((x) => { ['token', 'appSecret'].forEach((k) => { if (x.cfg && k in x.cfg) { x.cfg['has_' + k] = !!x.cfg[k]; delete x.cfg[k]; } }); });
+    if (!p['hv.import'] && !p['sys.settings']) delete out.integrations;
+  }
   if (!p['sys.audit']) out.audit = [];
   return out;
 }
